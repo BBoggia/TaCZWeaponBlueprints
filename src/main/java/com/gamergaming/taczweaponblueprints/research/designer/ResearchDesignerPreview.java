@@ -48,11 +48,15 @@ public final class ResearchDesignerPreview {
         var resolution = DetachedResearchEvaluation.resolve(effectiveSnapshot, catalog, scenario.progression(),
                 candidate.profile(), scenario.knowledge(), scenario.blocked(), scenario.exempt(), null, progression);
         var policies = new TreeMap<ResourceLocation, BlueprintResearchPolicy>();
-        catalog.keySet().forEach(id -> policies.put(id, resolution.resolver().apply(id)));
+        // Designer candidates own their authored tree. An automatic source without a verified
+        // placement plan must not silently become a collection of independent purchases.
+        var authority = ResearchAuthorityResolver.resolve(effectiveSnapshot, candidate.profile(), catalog,
+                resolution.entryPointReplacements(), scenario.exempt(), null, null).forPurchases(scenario.progression());
+        catalog.keySet().forEach(id -> policies.put(id, authority.purchasePolicy(resolution.resolver().apply(id))));
         var tree = ResearchTreeBuilder.buildPublication(catalog, effectiveSnapshot, scenario.progression(),
                 scenario.knowledge(), scenario.blocked(), scenario.exempt(), null, null, progression);
         var route = scenario.routeTarget().map(target -> ResearchPathUnlockPlanner.plan(target, scenario.knowledge(),
-                resolution.resolver(), scenario.exempt(), scenario.creative()));
+                resolution.structuralResolver(), scenario.exempt(), scenario.creative(), null, authority));
         return new Evaluation(tree, policies, progression, route);
     }
 }

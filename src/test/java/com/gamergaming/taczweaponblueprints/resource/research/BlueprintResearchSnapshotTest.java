@@ -24,6 +24,41 @@ import org.junit.jupiter.api.Test;
 import net.minecraft.resources.ResourceLocation;
 
 class BlueprintResearchSnapshotTest {
+    @Test void activationDistinguishesLoadedFromServingAndPreservesSourceOnCategoryChange() {
+        var source = new BlueprintResearchSnapshot.Sources(Map.of(profileId(), "file/first.zip"), Map.of());
+        var original = snapshot(Map.of()).withResearchData(ResearchDataSnapshot.EMPTY, source);
+        var changed = original.withDomainSettings(new com.gamergaming.taczweaponblueprints.progression.ResearchDomainSettings(
+                com.gamergaming.taczweaponblueprints.progression.ResearchDomainMode.ENABLED,
+                com.gamergaming.taczweaponblueprints.progression.ResearchDomainMode.DISABLED));
+        assertEquals(source, changed.sources());
+        var current = com.gamergaming.taczweaponblueprints.villager.stock.StockReloadBarrier.Outcome.CURRENT;
+        var missing = ResearchProfileStatus.resolve("test:missing", changed, current, true, true, false);
+        assertEquals(ResearchProfileStatus.State.MISSING, missing.state());
+        assertEquals(false, missing.loaded());
+        var id = profileId().toString();
+        var waiting = ResearchProfileStatus.resolve(id, changed, current, true, true, false);
+        assertTrue(waiting.loaded());
+        assertEquals(ResearchProfileStatus.State.UNAVAILABLE, waiting.state());
+        assertEquals(ResearchProfileStatus.State.NO_TREE,
+                ResearchProfileStatus.resolve(id, changed, current, true, true, true).state());
+        assertEquals(ResearchProfileStatus.State.DISABLED,
+                ResearchProfileStatus.resolve(id, changed, current, false, true, true).state());
+    }
+
+    @Test void rollbackIdTracksOnlyChangesWithinOneServerLifetime() {
+        var current = com.gamergaming.taczweaponblueprints.villager.stock.StockReloadBarrier.Outcome.CURRENT;
+        try {
+            ResearchProfileStatus.clearHistory();
+            ResearchProfileStatus.recordSelection("test:first");
+            ResearchProfileStatus.recordSelection("test:second");
+            ResearchProfileStatus.recordSelection("test:second");
+            assertEquals(Optional.of("test:first"), ResearchProfileStatus.resolve("test:second",
+                    BlueprintResearchSnapshot.EMPTY, current, true, true, false).previous());
+        } finally { ResearchProfileStatus.clearHistory(); }
+        assertTrue(ResearchProfileStatus.resolve("test:second",
+                BlueprintResearchSnapshot.EMPTY, current, true, true, false).previous().isEmpty());
+    }
+
     @Test
     void validatesProfilesReferencesTagsAndDirectEconomy() {
         BlueprintResearchRule dormant = rule(

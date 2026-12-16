@@ -47,6 +47,7 @@ class BlueprintProgressionConfigSnapshotTest {
         assertTrue(snapshot.discoveryTrackingEnabled());
         assertTrue(snapshot.journalEnabled());
         assertTrue(snapshot.researchEnabled());
+        assertTrue(snapshot.requireEarlierResearch());
         assertEquals(TreeResearchResultMode.DIRECT_LEARN, snapshot.treeResearchResultMode());
         assertEquals(ResearchCostMode.POINTS_AND_ITEMS, snapshot.researchCostMode());
         assertEquals(
@@ -74,6 +75,7 @@ class BlueprintProgressionConfigSnapshotTest {
         assertNotSame(snapshot, updated);
         assertFalse(updated.researchEnabled());
         assertTrue(snapshot.researchEnabled());
+        assertTrue(snapshot.requireEarlierResearch());
 
         config.treeResearchResultMode.accept(TreeResearchResultMode.CREATE_BLUEPRINT);
         config.onSyncServer();

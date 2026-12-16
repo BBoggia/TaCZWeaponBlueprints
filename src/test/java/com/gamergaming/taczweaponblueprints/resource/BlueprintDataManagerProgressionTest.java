@@ -103,6 +103,80 @@ class BlueprintDataManagerProgressionTest {
         }
     }
 
+    @Test
+    void aReusedRecipeNeverTransfersOwnershipEvenAfterRestoringAnOlderMixedSave() {
+        var original = ResourceLocation.tryParse("test:original");
+        var replacement = ResourceLocation.tryParse("test:replacement");
+        String alias = "test:shared";
+        var data = new PlayerRecipeData();
+        data.applyBlueprintLearning(com.gamergaming.taczweaponblueprints.capabilities.BlueprintLearningMutation.Request
+                .commit(original.toString(), alias));
+        var manager = BlueprintDataManager.SERVER;
+        try {
+            manager.setBlueprintDataMap(Map.of(original, blueprint(original, "renamed"),
+                    replacement, blueprint(replacement, "shared")));
+            for (boolean older : new boolean[] {false, true}) {
+                var save = data.serializeNBT();
+                if (older) save.remove("PendingLegacyRecipes");
+                var restored = new PlayerRecipeData();
+                restored.deserializeNBT(save);
+                assertEquals(0, manager.migrateLegacyUnlocks(restored));
+                assertEquals(Set.of(original.toString()), restored.getLearnedBlueprints());
+                assertEquals(Set.of(alias, "test:renamed"), restored.getLearnedRecipes());
+                assertTrue(restored.pendingLegacyRecipes().isEmpty());
+            }
+        } finally {
+            manager.setBlueprintDataMap(Map.of());
+        }
+    }
+
+    @Test
+    void recipeOnlySavesCanResolveAMissingPackLaterButEachAliasMigratesOnce() {
+        var first = ResourceLocation.tryParse("test:first");
+        var second = ResourceLocation.tryParse("test:second");
+        var data = new PlayerRecipeData();
+        data.addRecipe("test:early");
+        data.addRecipe("test:late");
+        var legacy = data.serializeNBT();
+        legacy.remove("PendingLegacyRecipes");
+        legacy.remove("Blueprints");
+        data.deserializeNBT(legacy);
+        var manager = BlueprintDataManager.SERVER;
+        try {
+            manager.setBlueprintDataMap(Map.of(first, blueprint(first, "early")));
+            assertEquals(1, manager.migrateLegacyUnlocks(data));
+            assertEquals(Set.of("test:late"), data.pendingLegacyRecipes());
+            data.deserializeNBT(data.serializeNBT());
+            manager.setBlueprintDataMap(Map.of(second, blueprint(second, "early")));
+            assertEquals(0, manager.migrateLegacyUnlocks(data));
+            manager.setBlueprintDataMap(Map.of(second, blueprint(second, "late")));
+            assertEquals(1, manager.migrateLegacyUnlocks(data));
+            assertEquals(Set.of("test:first", "test:second"), data.getLearnedBlueprints());
+            assertTrue(data.pendingLegacyRecipes().isEmpty());
+            data.clearRecipes();
+            assertEquals(0, manager.migrateLegacyUnlocks(data));
+        } finally {
+            manager.setBlueprintDataMap(Map.of());
+        }
+    }
+
+    @Test
+    void pendingRecipeMetadataIsBoundedByTheActualRecipeHistoryAndRollsBack() {
+        var data = new PlayerRecipeData();
+        data.addRecipe("test:pending");
+        data.restoreRecipes(Set.of("test:resolved", "test:pending"), Set.of("test:pending", "test:foreign"));
+        assertEquals(Set.of("test:pending"), data.pendingLegacyRecipes());
+        data.replaceRecipes(data.getLearnedRecipes());
+        assertEquals(Set.of("test:pending"), data.pendingLegacyRecipes());
+        data.removeRecipe("test:pending");
+        assertTrue(data.pendingLegacyRecipes().isEmpty());
+        data.addRecipe("test:next");
+        var tag = data.serializeNBT();
+        tag.remove("Recipes");
+        data.deserializeNBT(tag);
+        assertTrue(data.pendingLegacyRecipes().isEmpty());
+    }
+
     private static BlueprintData blueprint(
             ResourceLocation blueprintId,
             String recipePath) {

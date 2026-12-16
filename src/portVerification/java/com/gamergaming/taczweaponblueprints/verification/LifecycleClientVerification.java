@@ -25,8 +25,9 @@ final class LifecycleClientVerification {
                 return;
             }
             if (!respawnRequested || mc.player.isDeadOrDying() || wait < 30) return;
-        } else if (expected == 205) {
-            if (mc.level.dimension() != Level.NETHER || wait < 20) return;
+        } else if (expected == 205 || expected == 231 || expected == 233 || expected == 235) {
+            var dimension = expected == 205 ? Level.NETHER : expected == 233 ? Level.END : Level.OVERWORLD;
+            if (mc.level.dimension() != dimension || wait < 20) return;
         } else {
             if (!(mc.screen instanceof GunSmithTableScreen screen) || !(mc.player.containerMenu instanceof GunSmithTableMenu menu)) return;
             var access = ClientCraftingAccessState.snapshot(menu.containerId, menu);
@@ -36,9 +37,17 @@ final class LifecycleClientVerification {
             @SuppressWarnings("unchecked") var recipes = (Map<ResourceLocation, List<ResourceLocation>>)field.get(screen);
             boolean visible = recipes.values().stream().anyMatch(ids -> ids.contains(bp.getRecipeId()));
             if (visible != main && wait < 100) return;
+            if (expected == 211 || expected == 213 || expected == 221) {
+                var added = LifecycleVerification.ADDED;
+                boolean present = recipes.values().stream().anyMatch(ids -> ids.contains(added));
+                boolean allowed = access.allowedRecipeIds().contains(added.toString());
+                if (expected != 211 && (!present || !allowed) && wait < 150) return;
+                require(present == (expected != 211) && allowed == present,
+                        "equipment namespace and server access agree at stage " + expected);
+            }
             require(visible == main && access.allowedRecipeIds().contains(bp.getRecipeId().toString()) == main,
                     "independent native recipe visibility and permission " + mc.getUser().getName() + "/" + expected);
-            if (!main && expected == 201) PacketDistributor.sendToServer(new ClientMessageCraft(bp.getRecipeId(), menu.containerId));
+            if (!main && (expected == 201 || expected == 207)) PacketDistributor.sendToServer(new ClientMessageCraft(bp.getRecipeId(), menu.containerId));
         }
         var d = ModAttachments.recipeData(mc.player).orElseThrow();
         if (d.getResearchPoints() != (main ? 137 : 41) && wait < 100) return;
@@ -46,6 +55,13 @@ final class LifecycleClientVerification {
         require(d.getLearnedBlueprints().contains(CoreVerification.TARGET.toString()) == main, "client retains its own learned knowledge at stage " + expected);
         require(d.getArchivedBlueprintFragments().getOrDefault(CoreVerification.TARGET.toString(), 0) == (main ? 3 : 7), "ordinary fragments synchronized at stage " + expected);
         require(d.getArchivedAnalysisFragments().get(CoreVerification.TARGET.toString()).recyclableBypass() == (main ? 4 : 6), "protected fragment classes synchronized at stage " + expected);
+        var journal = com.gamergaming.taczweaponblueprints.client.ClientBlueprintJournal.snapshot();
+        var purchase = FeatureVerification.PATH_TARGET;
+        boolean known = journal.entries().stream().anyMatch(entry ->
+                entry.blueprintId().filter(purchase::equals).isPresent() && entry.learned());
+        if ((journal.entries().isEmpty() || known != main) && wait < 120) return;
+        require(!journal.entries().isEmpty() && known == main && d.hasBlueprint(purchase.toString()) == main,
+                "client Journal matches individual purchase " + expected);
         int next = expected; expected = 0; PacketDistributor.sendToServer(new CoreVerification.Probe(next));
     }
 }

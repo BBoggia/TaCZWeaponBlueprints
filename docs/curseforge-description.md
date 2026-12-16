@@ -4,7 +4,7 @@ This addon adds blueprint progression to **Timeless and Classics Zero (TaCZ)**. 
 
 Learned recipes are saved per player and carry over through death, dimension changes, logout, and server restarts.
 
-**A note on the defaults:** I set up the default progression for my own modpack. You can use it as it is or change the loot, research costs, bench requirements, and weapon availability to fit yours.
+I use the default progression in my own modpack. You can adjust loot, costs, bench requirements and weapon availability.
 
 ## Explore, Research, and Craft
 
@@ -19,6 +19,8 @@ Learned recipes are saved per player and carry over through death, dimension cha
 
 Bring a recovered weapon to a **Basic**, **Advanced**, or **Experimental Blueprint Analyzer** for a chance at its blueprint or matching analysis fragments. Higher-tier Analyzers improve your odds. An attempt above the Analyzer’s tier can consume the weapon without producing a reward. Servers can enable **Single Analyzer** mode to handle every tier at the basic station.
 
+For eligible ammunition, bring the number of rounds its recipe produces, up to one stack by default. Your modpack can set a different amount for each ammo type.
+
 You can also process **Research Data**. By default, **Research Notes** target Tier 1 weapons, **Research Reports** cover Tiers 1–2, and **Research Dossiers** cover Tiers 1–3. Archive enough matching analysis fragments to reconstruct a blueprint.
 
 Blueprint Fragments found in loot have their own collection progress. Depending on server settings, a completed set can reduce a weapon’s research cost, produce its blueprint, or return currency if you already know the recipe.
@@ -30,20 +32,22 @@ Place a job site near an unemployed adult villager to establish either professio
 - **Gunsmith Station.** Gunsmiths sell guns, matching ammo, and attachments. On Forge, they can also offer matching empty basic magazines when **TaCZ Magazines** is installed.
 - **Ballistics Desk.** Ballistics Researchers sell Research Data and analysis fragments for specific weapons. Take these to the Blueprint Analyzer to work toward the blueprint you want.
 
-Both professions have five trade levels. Each villager keeps its selected products when it restocks, and players share that villager’s stock. By default, traders accept your server’s physical research currency or Emeralds in banked RP mode. Buying a gun gives you the item. Learning its blueprint is a separate step.
+Both professions have five levels. Players share stock, and restocks keep the same products. Traders accept your server’s physical research currency or Emeralds in banked RP mode. Buying a gun leaves its blueprint locked.
 
 ## Design and Configure Progression
 
-**Research Designer** lets pack authors build Tech Trees in game. Start an empty project or copy the server’s tree, add weapons, connect prerequisites, set costs, and test a route with simulated progress. Export the result as a datapack or share the editable project. Open the Designer from the title menu, pause menu, or `/researchdesigner`. Copying a server’s tree requires operator permission level 2.
+Build a Tech Tree with **Research Designer** from the title menu, pause menu or `/researchdesigner`. Add weapons, connect prerequisites, set costs and test a route. Operators can copy the server’s tree. Share the editable project or export a datapack. After enabling the pack, select the exported profile ID in server settings and save.
 
-Server settings control loot, starting blueprints, research costs, bench tiers, and progression exemptions. Datapacks can also change branches, Analyzer rewards, Research Data pools, and villager trades. On **NeoForge**, **Quick Setup → Pace** offers Relaxed, Normal, and Hard presets for loot and research prices. **Advanced Settings** lets you adjust those values individually.
+Server settings control progression, prices and exemptions. Datapacks can change branches, Blueprint Analyzer rewards, Research Data pools and trades. On NeoForge, **Quick Setup → Pace** offers Relaxed, Normal and Hard presets.
 
-**Ammo and attachment research** are included. The default profile enables only the weapon tree. To enable either of the other trees on your server:
+**Require earlier research** is on by default. Turn it off to research one blueprint at a time without paying for or learning earlier ones. The selected blueprint’s own requirements still apply.
+
+Select a marked Research Bench tab to see why it’s empty. The default profile enables weapon research. Operators can change prerequisites and enable the other categories here.
 
 - **Forge 1.20.1** — Open **Server Settings → Research Progression** in Fzzy Config. Keep **Enable Research** on, turn on **Ammo Research** or **Attachment Research**, and save.
 - **NeoForge 1.21.1** — Open **World & Server Settings → Quick Setup**. Keep **Research** on, enable **Ammo research** or **Attachment research**, and choose **Apply**.
 
-**TaCZ Magazines on Forge** adds empty-magazine crafting at all three Crafting Workbench levels and TaCZ’s ammo Workbench. Servers can require a learned compatible weapon or a minimum Workbench level. Eject an inserted magazine before analyzing the gun. Magazine recipe discovery after a datapack reload has been verified on a dedicated Forge server with **TaCZ 1.2.0-hotfix** and **TaCZ Magazines 0.2.0-Beta**.
+**TaCZ Magazines on Forge** adds empty-magazine crafting at all three Crafting Workbench levels and TaCZ’s ammo Workbench. Servers can require a compatible weapon blueprint or a minimum Workbench level. Eject an inserted magazine before analysis.
 
 ## Getting Started
 

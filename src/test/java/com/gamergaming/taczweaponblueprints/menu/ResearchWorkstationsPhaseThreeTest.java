@@ -37,7 +37,7 @@ class ResearchWorkstationsPhaseThreeTest {
                         BlockPos.class,
                         Player.class,
                         BlockHitResult.class).getDeclaringClass());
-        assertEquals("neoforge-4", NetworkHandler.PROTOCOL_VERSION);
+        assertEquals("neoforge-5", NetworkHandler.PROTOCOL_VERSION);
     }
 
     @Test

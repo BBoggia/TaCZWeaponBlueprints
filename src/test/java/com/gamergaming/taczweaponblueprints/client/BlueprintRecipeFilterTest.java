@@ -221,6 +221,24 @@ class BlueprintRecipeFilterTest {
                 uncataloged.toString(), Set.of(), true, Set.of(), true));
     }
 
+    @Test
+    void nativeEquipmentNeedsBothATableTabAndAnAccessGrant() {
+        ResourceLocation equipment = id("sample:equipment");
+        ResourceLocation omitted = id("sample:other_table");
+        ResourceLocation armor = id("sample:armor");
+        ResourceLocation utility = id("sample:utility");
+        for (boolean progression : List.of(false, true)) {
+            Map<ResourceLocation, List<ResourceLocation>> recipes = new LinkedHashMap<>();
+            recipes.put(equipment, new ArrayList<>(List.of(armor, utility)));
+            recipes.put(omitted, new ArrayList<>(List.of(id("sample:other"))));
+            var result = BlueprintRecipeFilter.filterForCraftingAccessState(
+                    recipes, tabs(equipment), Set.of(armor.toString()), true,
+                    Set.of(utility.toString(), "sample:other"), !progression, equipment);
+            assertEquals(progression ? List.of(utility) : List.of(armor, utility), result.selectedRecipeList());
+            assertFalse(recipes.containsKey(omitted));
+        }
+    }
+
     private static Map<ResourceLocation, String> tabs(ResourceLocation... ids) {
         Map<ResourceLocation, String> tabs = new LinkedHashMap<>();
         for (ResourceLocation id : ids) {

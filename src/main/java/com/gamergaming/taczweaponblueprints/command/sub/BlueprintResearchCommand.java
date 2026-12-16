@@ -29,6 +29,9 @@ import com.gamergaming.taczweaponblueprints.resource.award.ResearchPointAwardDat
 import com.gamergaming.taczweaponblueprints.resource.award.ResearchPointAwardEconomyProjection;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchCatalogExporter;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchDataManager;
+import com.gamergaming.taczweaponblueprints.resource.research.ResearchProfileStatus;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.network.chat.ClickEvent;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchDiagnostics;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchPolicy;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchPolicyResolver;
@@ -59,7 +62,12 @@ public final class BlueprintResearchCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> get() {
         return Commands.literal("research")
-                .then(Commands.literal("status").executes(BlueprintResearchCommand::status))
+                .then(Commands.literal("status").executes(BlueprintResearchCommand::status)
+                        .then(Commands.argument("profile", ResourceLocationArgument.id())
+                                .executes(ctx -> activation(ctx.getSource(), ResourceLocationArgument.getId(ctx, "profile"), null))))
+                .then(Commands.literal("profiles").executes(ctx -> profiles(ctx.getSource(), 1))
+                        .then(Commands.argument("page", IntegerArgumentType.integer(1, 4096))
+                                .executes(ctx -> profiles(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "page")))))
                 .then(BlueprintSetupCommand.get())
                 .then(BlueprintResearchPointAwardCommand.get())
                 .then(Commands.literal("inspect")
@@ -438,6 +446,71 @@ public final class BlueprintResearchCommand {
                             .preJunctionApproximateCrossingCount(),
                     motifAssessment.visualEvidence().manualReviewRequired()), false);
         }
+        return activation(context.getSource(), null, tree);
+    }
+
+    private static Component profileText(String key, Object... args) {
+        return Component.translatable("commands.taczweaponblueprints.research.activation." + key, args);
+    }
+
+    private static Component copyId(String id) {
+        return Component.literal(id).withStyle(style -> style.withUnderlined(true)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, id)));
+    }
+
+    private static int profiles(CommandSourceStack source, int page) {
+        var snapshot = BlueprintResearchDataManager.INSTANCE.snapshot();
+        var ids = snapshot.profiles().keySet().stream().sorted().toList();
+        int pages = Math.max(1, (ids.size() + 7) / 8);
+        if (page > pages) {
+            source.sendFailure(profileText("page", pages));
+            return 0;
+        }
+        source.sendSuccess(() -> profileText("list", page, pages), false);
+        ids.stream().skip((page - 1L) * 8).limit(8).forEach(id -> {
+            var label = snapshot.profiles().get(id).techTree().map(snapshot.techTrees()::get)
+                    .map(tree -> Component.literal(tree.title())).orElseGet(() -> Component.literal("—"));
+            source.sendSuccess(() -> profileText("choice", label, copyId(id.toString())), false);
+        });
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static Component sourceName(String source) {
+        return source == null ? profileText("unknown") : Component.literal(source);
+    }
+
+    /** The short form checks a candidate without running the full topology and economy audits. */
+    private static int activation(CommandSourceStack source, ResourceLocation candidate, ResearchTreePublication view) {
+        var status = ResearchProfileStatus.capture();
+        var manager = BlueprintResearchDataManager.INSTANCE;
+        var snapshot = manager.snapshot();
+        var sources = snapshot.sources();
+        source.sendSuccess(() -> profileText("requested", copyId(status.requested()),
+                profileText(status.loaded() ? "loaded" : "missing")), false);
+        status.previous().ifPresent(id -> source.sendSuccess(() -> profileText("previous", copyId(id)), false));
+        if (candidate != null) {
+            var profile = snapshot.profiles().get(candidate);
+            source.sendSuccess(() -> profileText("candidate", copyId(candidate.toString()),
+                    profileText(profile == null ? "missing" : "loaded")), false);
+            if (profile != null) {
+                source.sendSuccess(() -> profileText("source", sourceName(sources.profiles().get(candidate))), false);
+                profile.techTree().ifPresent(id -> source.sendSuccess(() ->
+                        profileText("linked", id, sourceName(sources.trees().get(id))), false));
+            }
+        }
+        if (status.canServe()) {
+            var published = view != null ? view : authoringTreePublication(manager, BlueprintDataManager.SERVER.catalogPublication());
+            var tree = published.techTree().treeId();
+            if (tree.isPresent() && tree.equals(status.tree())) {
+                var id = tree.orElseThrow();
+                source.sendSuccess(() -> profileText("serving", id, sourceName(sources.trees().get(id)),
+                        sourceName(sources.profiles().get(ResourceLocation.tryParse(status.requested())))), false);
+            } else source.sendSuccess(() -> profileText("empty"), false);
+        }
+        if (status.state() != ResearchProfileStatus.State.READY)
+            source.sendSuccess(() -> profileText("state." + status.state().name().toLowerCase(java.util.Locale.ROOT)), false);
+        if (status.reload() != com.gamergaming.taczweaponblueprints.villager.stock.StockReloadBarrier.Outcome.CURRENT)
+            source.sendSuccess(() -> profileText("reload." + status.reload().name().toLowerCase(java.util.Locale.ROOT)), false);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -772,7 +845,7 @@ public final class BlueprintResearchCommand {
             throw new IllegalStateException(
                     "The bounded live catalog could not form an authoring tree view");
         }
-        return manager.treePublicationFor(disclosed);
+        return manager.authoringPublicationFor(disclosed);
     }
 
     private static Optional<AutomaticWeaponPlacementDiagnostics> automaticDiagnostics(

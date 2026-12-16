@@ -13,6 +13,8 @@ import java.util.Set;
 import com.gamergaming.taczweaponblueprints.capabilities.PlayerProgressionLimits;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchPolicy;
 
+import com.gamergaming.taczweaponblueprints.resource.research.ResearchRequirements;
+
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -24,6 +26,7 @@ public final class ResearchPathAuthority {
     private static final ResearchPathAuthority AUTHORED = new ResearchPathAuthority(
             Mode.AUTHORED, Set.of(), Map.of());
 
+    private final boolean targetOnly;
     private final Mode mode;
     private final Set<ResourceLocation> managedBlueprints;
     private final Map<ResourceLocation, NodeExpectation> expectations;
@@ -35,6 +38,7 @@ public final class ResearchPathAuthority {
         if (mode == null || managedBlueprints == null || expectations == null) {
             throw new IllegalArgumentException("research path authority is invalid");
         }
+        this.targetOnly = false;
         this.mode = mode;
         this.managedBlueprints = immutableIds(managedBlueprints);
         Map<ResourceLocation, NodeExpectation> stable = new LinkedHashMap<>();
@@ -55,6 +59,42 @@ public final class ResearchPathAuthority {
                 || (mode == Mode.AUTOMATIC_UNAVAILABLE && !this.expectations.isEmpty())) {
             throw new IllegalArgumentException("research path authority state is inconsistent");
         }
+    }
+
+    private ResearchPathAuthority(ResearchPathAuthority source, boolean targetOnly) {
+        this.targetOnly = targetOnly;
+        this.mode = source.mode;
+        this.managedBlueprints = source.managedBlueprints;
+        this.expectations = source.expectations;
+    }
+
+    /** Keep the original proof. Only a validated purchase may skip its incoming links. */
+    public ResearchPathAuthority forPurchases(BlueprintProgressionConfigSnapshot config) {
+        boolean optional = !config.requireEarlierResearch()
+                && (config.treeResearchResultMode().learnsDirectly()
+                        || BlueprintLearningService.DEFAULT_PHYSICAL_BLUEPRINT_MODE
+                                == PhysicalBlueprintLearningMode.BYPASS_TREE_PREREQUISITES);
+        return targetOnly == optional ? this : new ResearchPathAuthority(this, optional);
+    }
+
+    public boolean targetOnly() {
+        return targetOnly;
+    }
+
+    BlueprintResearchPolicy afterValidation(BlueprintResearchPolicy policy) {
+        return targetOnly ? policy.withRequirements(ResearchRequirements.EMPTY, true) : policy;
+    }
+
+    /** Printing and player-facing summaries use the same proof as the direct route planner. */
+    public BlueprintResearchPolicy purchasePolicy(BlueprintResearchPolicy policy) {
+        if (!targetOnly) return policy;
+        if (!policy.treeEnabled() || !policy.visibility().allowsServerSelection() || validate(policy).isPresent()) {
+            // An unavailable or incomplete generated plan cannot authorize an independent purchase.
+            return policy.withRuntimePolicy(policy.journalEnabled(), policy.visibility(), false,
+                    policy.recyclingEnabled(), policy.allowUnlearnedRecycling(),
+                    policy.creativeBypassesCost(), policy.pointCap());
+        }
+        return afterValidation(policy);
     }
 
     public static ResearchPathAuthority authored() {
@@ -178,6 +218,7 @@ public final class ResearchPathAuthority {
         AUTHORED_ROOT,
         GENERATED_FOUNDATION,
         GENERATED_INDEPENDENT_ROOT,
+        OPTIONAL_EARLIER_RESEARCH,
         PROGRESSION_EXEMPT_BOUNDARY
     }
 

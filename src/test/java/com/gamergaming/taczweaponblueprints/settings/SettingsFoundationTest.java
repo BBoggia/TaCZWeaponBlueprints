@@ -141,6 +141,30 @@ class SettingsFoundationTest {
         }
         assertEquals(0, saves.get());
     }
+    @Test void profileChangeRequiresCurrentPermissionAndCannotOverwriteAnotherOperator() throws Exception {
+        var first = new SettingsEditSession(snapshot());
+        var second = new SettingsEditSession(snapshot());
+        String previous = config.activeResearchProfile.getUnconditional();
+        first.setProfile("example:first");
+        second.setProfile("example:second");
+        assertEquals(SettingsTransaction.Status.DENIED, transaction.apply(first.baseline(), first.plan(), false));
+        assertEquals(previous, config.activeResearchProfile.getUnconditional());
+        assertEquals(0, saves.get());
+        assertEquals(SettingsTransaction.Status.APPLIED, transaction.apply(first.baseline(), first.plan(), true));
+        assertEquals(SettingsTransaction.Status.STALE, transaction.apply(second.baseline(), second.plan(), true));
+        assertEquals("example:first", config.progressionSnapshot().activeProfileId().toString());
+        assertEquals(1, saves.get());
+        var restore = new SettingsEditSession(snapshot());
+        restore.setProfile(previous);
+        policy.set("reloaded");
+        assertEquals(SettingsTransaction.Status.STALE, transaction.apply(restore.baseline(), restore.plan(), true));
+        var reviewed = restore.reviewedAgainst(snapshot());
+        assertEquals(SettingsTransaction.Status.APPLIED, transaction.apply(reviewed.baseline(), reviewed.plan(), true));
+        assertEquals(previous, config.progressionSnapshot().activeProfileId().toString());
+        assertEquals(2, saves.get());
+        assertEquals(2, callbacks.get());
+    }
+
     @Test void profileStateIsNeverGuessedAndEffectiveDomainUsesExistingResolver() throws Exception {
         var snapshot = snapshot();
         var summary = SettingsPresentation.describe(snapshot, snapshot.values());

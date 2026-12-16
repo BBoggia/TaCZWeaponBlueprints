@@ -1,14 +1,21 @@
 package com.gamergaming.taczweaponblueprints.resource.research;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.gamergaming.taczweaponblueprints.TaCZWeaponBlueprints;
+import com.gamergaming.taczweaponblueprints.init.ModConfigs;
 import com.gamergaming.taczweaponblueprints.item.BlueprintData;
 import com.gamergaming.taczweaponblueprints.progression.ResearchFeatureConfigSnapshot;
 import com.gamergaming.taczweaponblueprints.progression.ResearchPolicyShapeSnapshot;
+import com.gamergaming.taczweaponblueprints.progression.gate.ProgressionGateCondition;
+import com.gamergaming.taczweaponblueprints.progression.gate.ProgressionGateRequirements;
 import com.gamergaming.taczweaponblueprints.research.tree.automatic.tacz.AutomaticWeaponEvidenceManager;
 import com.gamergaming.taczweaponblueprints.research.tree.automatic.tacz.AutomaticWeaponPlacementCandidateManager;
+import com.gamergaming.taczweaponblueprints.resource.BlueprintDataManager;
 import com.gamergaming.taczweaponblueprints.resource.PublicationRevision;
 
 import net.minecraft.resources.ResourceLocation;
@@ -19,7 +26,7 @@ public final class BlueprintProgressionPolicyManager {
     public static final BlueprintProgressionPolicyManager INSTANCE =
             new BlueprintProgressionPolicyManager();
 
-    private volatile Publication publication = Publication.EMPTY;
+    private volatile IndexedPolicy current = IndexedPolicy.EMPTY;
     private volatile Optional<String> lastFailure = Optional.empty();
     private volatile Optional<RebuildKey> lastFailedKey = Optional.empty();
 
@@ -83,14 +90,15 @@ public final class BlueprintProgressionPolicyManager {
                             config);
             validateAggregateCoverage(
                     research, catalog, snapshot, craftingSnapshot);
-            publication = new Publication(
+            Publication publication = new Publication(
                     snapshot,
                     craftingSnapshot,
                     Optional.of(config.policyShape()),
                     automatic.revision(),
                     evidence.revision(),
                     associations.revision(),
-                    PublicationRevision.next(publication.revision()));
+                    PublicationRevision.next(current.policy().revision()));
+            current = new IndexedPolicy(publication, config, advancementIds(snapshot, craftingSnapshot));
             lastFailure = Optional.empty();
             lastFailedKey = Optional.empty();
             int included = snapshot.diagnosticsByProfile().values().stream()
@@ -117,7 +125,7 @@ public final class BlueprintProgressionPolicyManager {
             lastFailedKey = Optional.of(key);
             TaCZWeaponBlueprints.LOGGER.error(
                     "Unable to publish blueprint progression policy; preserving valid revision {}: {}",
-                    publication.revision(),
+                    current.policy().revision(),
                     message,
                     exception);
             return false;
@@ -153,8 +161,77 @@ public final class BlueprintProgressionPolicyManager {
         }
     }
 
+    private static Map<ResourceLocation, Set<ResourceLocation>> advancementIds(
+            BlueprintProgressionPolicySnapshot research, BlueprintCraftingPolicySnapshot crafting) {
+        Map<ResourceLocation, Set<ResourceLocation>> byProfile = new HashMap<>();
+        research.policiesByProfile().forEach((profile, entries) -> {
+            Set<ResourceLocation> ids = new HashSet<>();
+            entries.values().forEach(entry -> collectAdvancements(entry.gates(), ids));
+            crafting.policiesByProfile().get(profile).values()
+                    .forEach(entry -> collectAdvancements(entry.gates(), ids));
+            byProfile.put(profile, Set.copyOf(ids));
+        });
+        return Map.copyOf(byProfile);
+    }
+
+    private static void collectAdvancements(ProgressionGateRequirements gates, Set<ResourceLocation> ids) {
+        for (var group : gates.allOf()) {
+            for (var condition : group.anyOf()) {
+                if (condition instanceof ProgressionGateCondition.Advancement advancement) {
+                    ids.add(advancement.advancementId());
+                }
+            }
+        }
+    }
+
+    public boolean advancementMayAffectProgression(ResourceLocation advancement) {
+        return needsAdvancementRefresh(
+                ModConfigs.BLUEPRINT.progressionSnapshot().activeProfileId(), advancement,
+                BlueprintDataManager.SERVER.catalogRevision(),
+                BlueprintResearchDataManager.INSTANCE.publication().revision(),
+                AutomaticWeaponPlacementCandidateManager.INSTANCE.publication().revision(),
+                AutomaticWeaponEvidenceManager.INSTANCE.publication(),
+                BlueprintAmmoAssociationManager.INSTANCE.publication(),
+                ModConfigs.BLUEPRINT.researchFeatureSnapshot());
+    }
+
+    boolean needsAdvancementRefresh(ResourceLocation profile, ResourceLocation advancement,
+            long catalog, long research, long automatic, AutomaticWeaponEvidenceManager.Publication evidence,
+            BlueprintAmmoAssociationManager.Publication associations, ResearchFeatureConfigSnapshot liveConfig) {
+        IndexedPolicy indexed = current;
+        Publication policy = indexed.policy();
+        Set<ResourceLocation> ids = indexed.advancementIds().get(profile);
+        // Missing coverage or changed inputs require the ordinary full refresh.
+        return lastFailure.isPresent() || ids == null || ids.contains(advancement)
+                || !policy.snapshot().matches(catalog, research)
+                || policy.automaticRevision() != automatic
+                || policy.evidenceRevision() != evidence.revision()
+                || !evidence.readyForCatalogRevision(catalog)
+                || policy.ammoAssociationRevision() != associations.revision()
+                || associations.catalogRevision() != catalog
+                || associations.state() != BlueprintAmmoAssociationManager.PublicationState.READY
+                || (indexed.config() != liveConfig
+                        && !acceptEquivalentConfig(indexed, liveConfig));
+    }
+
+    // A settings update may replace the config snapshot without rebuilding this policy.
+    // Check equivalence once so later events keep their constant-time lookup.
+    private synchronized boolean acceptEquivalentConfig(
+            IndexedPolicy indexed, ResearchFeatureConfigSnapshot liveConfig) {
+        if (current != indexed || !indexed.policy().policyShape().orElseThrow().equals(liveConfig.policyShape())) {
+            return false;
+        }
+        current = new IndexedPolicy(indexed.policy(), liveConfig, indexed.advancementIds());
+        return true;
+    }
+
+    private record IndexedPolicy(Publication policy, ResearchFeatureConfigSnapshot config,
+            Map<ResourceLocation, Set<ResourceLocation>> advancementIds) {
+        private static final IndexedPolicy EMPTY = new IndexedPolicy(Publication.EMPTY, null, Map.of());
+    }
+
     public Publication publication() {
-        return publication;
+        return current.policy();
     }
 
     public Optional<String> lastFailure() {
@@ -162,7 +239,7 @@ public final class BlueprintProgressionPolicyManager {
     }
 
     public synchronized void clear() {
-        publication = Publication.EMPTY;
+        current = IndexedPolicy.EMPTY;
         lastFailure = Optional.empty();
         lastFailedKey = Optional.empty();
     }

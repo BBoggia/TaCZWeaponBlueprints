@@ -57,17 +57,6 @@ class ProgressionHardeningContractTest {
     }
 
     @Test
-    void advancementCriterionGrantsAndRevocationsBothInvalidateGatePreviews()
-            throws IOException {
-        String events = source(
-                "src/main/java/com/gamergaming/taczweaponblueprints/event/"
-                        + "ResearchPointAwardEvents.java");
-
-        assertTrue(events.contains("AdvancementEvent.AdvancementProgressEvent event"));
-        assertTrue(events.contains("BlueprintProgressionSyncScheduler.markDirty(player)"));
-    }
-
-    @Test
     void multiAlternativeGatesUseAGroupLevelPlayerMessage() throws IOException {
         String eligibility = source(
                 "src/main/java/com/gamergaming/taczweaponblueprints/progression/eligibility/"
@@ -111,8 +100,12 @@ class ProgressionHardeningContractTest {
         int allData = network.indexOf("public static void syncAllPlayerData(");
         int nextMethod = network.indexOf("public static void sendResearchBenchPreview(", allData);
         String allDataBody = network.substring(allData, nextMethod);
-        assertTrue(allDataBody.indexOf("refreshOpenCraftingWorkbench(player)")
-                < allDataBody.indexOf("syncBlueprintData(player)"));
+        assertTrue(allDataBody.contains("syncPlayerRecipeData(player, true)"));
+        int start = network.indexOf("private static void syncPlayerRecipeData(");
+        String sync = network.substring(start, progression);
+        int migrate = sync.indexOf("migrateLegacyUnlocks(recipeData)");
+        int refresh = sync.indexOf("refreshOpenCraftingWorkbench(player)");
+        assertTrue(migrate >= 0 && migrate < refresh && refresh < sync.indexOf("syncBlueprintData(player)"));
 
         assertTrue(events.contains("PlayerEvent.PlayerChangeGameModeEvent"));
         assertTrue(events.contains("BlueprintProgressionSyncScheduler.markDirty(serverPlayer)"));

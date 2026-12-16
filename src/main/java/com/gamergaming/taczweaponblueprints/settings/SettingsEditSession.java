@@ -17,6 +17,11 @@ public final class SettingsEditSession {
         String canonical = SettingsValues.canonical(document);
         if (canonical.equals(baseline.values().get(field))) changes.remove(field); else changes.put(field, canonical);
     }
+    public void setProfile(String id) {
+        if (!com.gamergaming.taczweaponblueprints.compat.fzzy_config.BlueprintConfig.validProfileId(id))
+            throw new IllegalArgumentException("Expected a namespaced profile ID");
+        set(SettingsProfiles.FIELD, SettingsValues.canonical("value = \"" + id + "\""));
+    }
     public void setBoolean(String field, boolean value) { set(field, SettingsValues.bool(value)); }
     public void setChoice(String field, Enum<?> value) { set(field, SettingsValues.token(value)); }
     /** Validate the entire proposal before queuing any of its fields. Server validation still occurs on Apply. */

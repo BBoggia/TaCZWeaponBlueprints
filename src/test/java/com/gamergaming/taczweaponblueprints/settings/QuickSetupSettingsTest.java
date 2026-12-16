@@ -94,4 +94,20 @@ class QuickSetupSettingsTest {
             for (String choice : QuickSetupSettings.choices(control)) assertTrue(json.has(QuickSetupSettings.choiceKey(control, choice)), control + choice);
         }
     }
+
+    @Test void quickPrerequisiteChoiceEditsOneFieldAndRespectsResearchAvailability() {
+        var config = new BlueprintConfig();
+        var draft = draft(config);
+        var field = QuickControl.EARLIER_RESEARCH;
+        assertEquals(SettingsValues.bool(true), QuickSetupSettings.selected(field, summary(draft)));
+        QuickSetupSettings.select(draft, field, SettingsValues.bool(false));
+        assertEquals(Set.of("requireEarlierResearch"), draft.proposedChanges().keySet());
+        assertFalse(SettingsValues.booleanValue(draft.preview().get("requireEarlierResearch")));
+        assertTrue(config.progressionSnapshot().requireEarlierResearch());
+        draft.discard();
+        assertFalse(draft.dirty());
+        var disabled = draft(config);
+        disabled.setBoolean("enableResearch", false);
+        assertThrows(IllegalStateException.class, () -> QuickSetupSettings.select(disabled, field, SettingsValues.bool(false)));
+    }
 }

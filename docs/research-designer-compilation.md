@@ -44,7 +44,9 @@ route or every inventory state.
 
 `DesignerCapturedSettings` reconstructs the immutable progression and feature
 settings written by capture. It does not construct a live config object or
-assign global settings. Unknown or incomplete captured settings are rejected.
+assign global settings. Older captures that omit
+`requireEarlierResearch` assume the default value of `true`. Other missing
+fields and unknown settings are rejected.
 
 ## Validation boundaries
 

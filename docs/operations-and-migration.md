@@ -12,28 +12,54 @@ settings before first startup or preview a deliberate one-way withdrawal.
 
 ## Supported runtime
 
-The current build targets Minecraft 1.20.1, Forge 47.x, TaCZ 1.1.8-hotfix,
-and Fzzy Config 0.7.6. TaCZ requires 1.1.8 or newer without an upper version
-limit; 1.1.8-hotfix2 also passed targeted runtime compatibility checks. Newer
-TaCZ APIs still need validation. The Fzzy Config range stops before 0.8.
+Use Minecraft 1.21.1, NeoForge 21.1.233 or later in the 21.1 series, Java 21,
+the official Timeless and Classics Zero (TaCZ) 1.2.0 or newer, Fzzy Config
+0.7.7 or later in the 0.7 series and Kotlin for Forge for this loader.
+See [TaCZ compatibility](tacz-compatibility.md) for tested combinations.
 
-TaCZ 1.1.8 can inject a Model 943 revolver and ammunition into a world's optional bonus chest, but does not provide a gun-smithing recipe for that weapon. It is therefore not part of the recipe-backed blueprint tree. The automatic generator selects the live foundation from the complete recipe-backed weapon catalog.
+Back up your world and configuration before updating. Install matching builds
+on the server and every client. This build uses protocol `neoforge-5`.
+The server reads the active TaCZ recipe catalog. The default Tech Tree uses
+automatic weapon placement. Ammo and attachment research start off in the
+bundled profile. Enabling either category preserves existing progress.
 
-The packaged 53-weapon tree uses the same `capability_v3` automatic placement
-and grouped-route generator for every recipe-backed weapon, including add-on
-weapons. Its old authored coordinates and prerequisite declarations remain
-dormant compatibility data and never mix into the active automatic weapon
-graph. Research costs follow
-the generated capability tier (2/4/6/8/10/12 currency units), while attachment and ammo
-research remains authored but disabled by default.
+## Troubleshooting after an update
 
-Install the blueprint mod and required dependencies on both client and server. TaCZ gun content packs remain normal TaCZ resources and do not need to be declared as Forge mods.
+- **An empty Tech Tree category** — Select its tab for an explanation. An operator
+  can check **World & Server Settings → Quick Setup**. Category access and crafting
+  permissions are separate. Discovery rules can still limit what a player sees.
+- **A custom tree did not appear** — Run `/gg research profiles` as an operator,
+  then run `/gg research status` to check the active tree. Enabling the ZIP loads the profile.
+  Selecting its ID activates it. Follow the [installation and rollback steps](research-designer-export.md#activate-the-datapack-on-a-server).
+- **Research becomes unavailable after copying an automatic profile** —
+  The bundled Tech Tree uses rules that name the bundled profile. If you
+  give a copy of that profile a new ID, copy the matching research rules
+  under new resource IDs and set their `profile` fields to the new ID.
+  An incomplete copy can prevent the server from preparing research and
+  crafting access even if another profile is active. Correct or remove the
+  incomplete pack, run `/reload`, then check `/gg research status` again.
+- **A recipe is missing** — Clear the Workbench search and filters, check the
+  workstation level and confirm the pack supplies a recipe for one of its tabs.
+  If a server check times out, reopen the Workbench. See
+  [recipe diagnostics](tacz-compatibility.md#workbench-recipes).
+- **A learned blueprint appears locked after travel** — Check the Blueprint
+  Journal and both addon versions. A bench tier or a changed server rule can
+  still restrict crafting. If access changes just by travelling, record the
+  origin and destination, the affected ID and the server log before rejoining.
+  Keep a backup of the original player data.
+
+## Research purchases
 
 Research Tree purchases use synchronized `treeResearchResultMode`. The packaged
 `DIRECT_LEARN` value learns the recipe immediately without creating a physical
 blueprint. `CREATE_BLUEPRINT` retains the former two-step result for a server
 that needs a temporary compatibility window. Changing the setting requires no
 world conversion and does not rewrite existing knowledge or physical items.
+
+[Require earlier research](research-path-purchases.md#require-earlier-research)
+defaults to on. Turn it off for individual purchases. Leave it on to use the
+following path rules.
+
 In `DIRECT_LEARN`, selecting a higher locked node previews and can purchase a
 globally shortest viable prerequisite closure. Among equally short closures,
 the server compares currency cost, total material units, and canonical blueprint IDs.
@@ -220,7 +246,7 @@ only the Analyzer extension when your pack already customizes the active
 profile. Disabling tiered analysis preserves marked fragments and saved counts;
 it does not convert them into ordinary discounts or RP.
 
-The custom network protocol is `70`, so clients and servers must update
+NeoForge uses network protocol `neoforge-5`. Update the server and every client
 together. Protocol 50 transfers each
 disclosure-safe research graph, matching group presentation, and optional
 identity-safe Tech Tree metadata as one bounded atomic publication. It also
@@ -325,13 +351,26 @@ derive one immutable reciprocal relationship index from the graph and placement
 metadata after the current atomic publication completes. A portal is usable
 only while its exact endpoints and direction remain in that current index.
 
-Existing valid learned recipe IDs remain readable from the `Recipes` capability
-list. When an ID matches any current recipe alias, it is migrated to a durable
-blueprint output ID in the new `Blueprints` list and synchronized as the
-catalog's deterministic canonical recipe. Both lists are retained so rollback to
-an older release remains possible. IDs from an entirely removed content pack
-remain persisted; reinstalling a pack that supplies the alias makes them
-migratable again.
+### Learned recipes and pack changes
+
+The server uses the output IDs in `Blueprints` for crafting access and sends
+their current canonical recipes to the client. If a pack reuses a recipe ID
+for a different output, players keep the original blueprint. They still need
+to learn the replacement. This change leaves all existing blueprint unlocks
+intact, including any granted by older versions.
+
+The `Recipes` list remains available for rollback. On an older save containing
+only recipe IDs, the server imports each ID once when its pack is available.
+It records any outstanding imports in `PendingLegacyRecipes` when needed.
+This optional list can contain only IDs already in `Recipes`. A missing pack
+can therefore return after another pack's recipes have migrated.
+
+Older saves containing both lists lack a reliable way to distinguish an old
+recipe alias from a separate unlock. Without explicit pending imports the
+server keeps those recipe IDs for rollback and uses the saved blueprints for
+access. Check the Blueprint Journal after updating a pack that used recipe-only
+grants alongside learned blueprints. Restore any missing grants using the
+intended blueprint IDs.
 
 ## Dynamic and legacy distribution
 

@@ -1,6 +1,6 @@
 # Settings guide
 
-This guide covers the NeoForge 1.3.10 settings screens. Forge 1.20.1 retains
+This guide covers the NeoForge settings screens. Forge 1.20.1 retains
 its existing Fzzy Config interface and section names.
 
 Open the mod's settings from the Mods screen. **Personal Settings** changes
@@ -10,6 +10,15 @@ in that world; editing them requires operator permission level 2.
 
 At the main menu, **Local Defaults** edits local configuration through the native
 Fzzy editor. It does not change a connected remote server.
+
+## Select a custom Tech Tree
+
+After enabling the datapack, open **Advanced Settings → Datapacks and
+compatibility → Active Research Profile**. Select a tree or paste the profile
+ID from the Designer. Use **Queue**, then **Apply**. The profile can affect
+Analyzer odds, crafting and fragments across worlds sharing the configuration.
+See [activation and rollback](research-designer-export.md#activate-the-datapack-on-a-server)
+to check which tree the server is using.
 
 ## Start with Quick Setup
 
@@ -31,6 +40,13 @@ With the bundled weapons, the whole tree costs about 650 Scrap on Relaxed,
 1,170 on Normal and 2,250 on Hard. Pace reads **Custom** when the five settings
 match none of the three, which includes a server that kept its earlier prices
 through an update. Choosing a pace then replaces those five values.
+
+**Require earlier research** starts on in **World & Server Settings → Quick Setup**. You can also find it in
+**Advanced Settings → Research, stations and crafting**.
+Turn it off to buy a blueprint without paying for or learning earlier ones.
+The Research Bench and Portable Research still check the selected blueprint's
+own requirements. For example, a Tier 2 purchase still needs a suitable bench
+when bench tiers apply. Switching back keeps everything already learned.
 
 To enable the bundled ammo and attachment Tech Trees, set **Ammo research** and
 **Attachment research** to **Enabled**, keep **Research** enabled, and choose

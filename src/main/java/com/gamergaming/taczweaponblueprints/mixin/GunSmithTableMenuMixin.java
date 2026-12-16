@@ -27,9 +27,21 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
+import com.gamergaming.taczweaponblueprints.progression.WorkbenchIngredientPlan;
 
 @Mixin(GunSmithTableMenu.class)
 public abstract class GunSmithTableMenuMixin implements TaCZWorkbenchMenuBridge {
+
+    // Keep the native cached filter, selection check and final lookup on the
+    // same station rules as the permission snapshot after an aborted reload.
+    @Redirect(method = {"<init>", "canSelectRecipe", "getRecipe"},
+            at = @At(value = "INVOKE", target = "Lcom/tacz/guns/api/TimelessAPI;getCommonBlockIndex(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;"),
+            require = 3, allow = 3, remap = false)
+    private Optional<com.tacz.guns.resource.index.CommonBlockIndex> taczweaponblueprints$workbenchIndex(ResourceLocation id) {
+        return com.gamergaming.taczweaponblueprints.resource.WorkbenchIndexes.lookup(id);
+    }
 
     @Dynamic("Official TaCZ 1.2.0 getRecipe tab-membership callback")
     @SuppressWarnings("target")
@@ -126,6 +138,25 @@ public abstract class GunSmithTableMenuMixin implements TaCZWorkbenchMenuBridge 
             original.call(recipeId, player);
         } finally {
             taczweaponblueprints$activeCraftRecipe = previous;
+        }
+    }
+
+    @Dynamic("TaCZ 1.2.0 survival craft, immediately before the first extraction")
+    @SuppressWarnings("target")
+    @Inject(method = "lambda$doCraft$4(Lnet/minecraft/world/entity/player/Player;"
+                    + "Lcom/tacz/guns/crafting/GunSmithTableRecipe;"
+                    + "Lnet/neoforged/neoforge/items/IItemHandler;)V",
+            at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/ints/Int2IntArrayMap;keySet()Lit/unimi/dsi/fastutil/ints/IntSet;"),
+            cancellable = true, locals = LocalCapture.CAPTURE_FAILHARD, require = 1, allow = 1, remap = false)
+    private void taczweaponblueprints$checkIngredients(Player player, GunSmithTableRecipe recipe,
+            IItemHandler inventory, CallbackInfo ci, Int2IntArrayMap deductions) {
+        if (!WorkbenchIngredientPlan.consume(recipe.getInputs(), inventory, deductions,
+                player.getInventory()::placeItemBackInInventory)) {
+            if (!player.level().isClientSide()) {
+                player.displayClientMessage(Component.translatable(
+                        "gui.taczweaponblueprints.gun_smith_table.materials_short"), true);
+            }
+            ci.cancel();
         }
     }
 

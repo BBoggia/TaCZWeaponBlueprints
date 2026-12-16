@@ -87,6 +87,11 @@ public class BlueprintConfig extends Config {
     private static final String RESOURCE_LOCATION_PATTERN =
             "(?=.{1," + PlayerProgressionLimits.MAX_RESOURCE_ID_LENGTH + "}$)"
                     + "[a-z0-9_.-]+:[a-z0-9/._-]+";
+    private static final Pattern PROFILE_ID = Pattern.compile(RESOURCE_LOCATION_PATTERN);
+    public static boolean validProfileId(String value) {
+        return value != null && PROFILE_ID.matcher(value).matches();
+    }
+
     private static final Pattern CURRENCY_ITEM_PATTERN = Pattern.compile(
             "(?!minecraft:air$)" + RESOURCE_LOCATION_PATTERN);
     private static final Pattern PERSISTED_BALANCE_PRESET = Pattern.compile(
@@ -187,6 +192,10 @@ public class BlueprintConfig extends Config {
     public ValidatedCondition<Integer> tierThreeResearchCostPercent = researchEnabled(
             new ValidatedInt(ResearchTierPricing.DEFAULT_TIER_THREE_PERCENT, ResearchTierPricing.MAX_PERCENT,
                     ResearchTierPricing.MIN_PERCENT));
+
+    @WithPerms(opLevel = 2)
+    public ValidatedCondition<Boolean> requireEarlierResearch = researchEnabled(
+            new ValidatedBoolean(true));
 
     @WithPerms(opLevel = 2)
     public ValidatedCondition<TreeResearchResultMode> treeResearchResultMode = researchEnabled(
@@ -630,6 +639,7 @@ public class BlueprintConfig extends Config {
         // player (including integrated-server and file-watcher updates). The
         // context always retains the server needed to republish every open
         // workstation even in those cases.
+        com.gamergaming.taczweaponblueprints.resource.research.ResearchProfileStatus.recordSelection();
         refreshOnlinePlayers(context.getServer());
 
     }

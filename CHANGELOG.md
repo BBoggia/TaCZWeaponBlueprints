@@ -6,6 +6,37 @@ documentation.
 
 ## Unreleased
 
+## 1.3.14 - 2026-12-16
+
+### Changed
+
+- **Require earlier research** is on by default. Turn it off under **World & Server Settings → Quick Setup** to pay for just the selected blueprint at the Research Bench or in Portable Research. Skipped blueprints stay locked. Turning it back on keeps learned blueprints.
+- The Research Designer keeps the profile ID and installation steps visible after export. Copy the full ID and a command to check it. If the ID is too long for chat, the command lists the loaded profiles.
+- Operators can use `/gg research profiles` and `/gg research status <profile_id>` to check loaded profiles, the active Tech Tree, pack conflicts and failed reloads.
+- Choose a loaded profile or paste an ID under **Advanced Settings → Datapacks and compatibility**. Review the pending change before applying it.
+- Update the addon on NeoForge clients and servers together. The profile picker uses network protocol `neoforge-5`.
+- The Research Bench shows Weapons, Attachments and Ammo even when a category has no visible blueprints. Select a marked tab to learn why and where to change the setting. Opening help keeps your current selection.
+- When research is off, the Blueprint Journal explains the restriction and skips the instructions for setting up a Research Bench.
+- An empty Crafting Workbench now explains crafting restrictions and suggests clearing active filters when nothing available matches. If a server check takes more than ten seconds, it suggests reopening the Workbench.
+
+### Fixed
+
+- Crafting Workbenches can show and craft ordinary equipment from third-party TaCZ packs again with blueprints enabled. The recipe must match the Workbench's tabs and filters. Blueprint and magazine requirements still apply to their own recipes.
+- A Crafting Workbench applies stricter recipe filters after a reload, even while open. Its pack list refreshes when a reload adds or removes a recipe namespace.
+- The Crafting Workbench counts each material once, skips locked inventory slots and returns materials if it can't collect the full cost.
+- The Blueprint Journal keeps discovered entries visible without offering research for blueprints left out of a custom Tech Tree.
+- A successful datapack reload now applies the corrected profiles, trades, loot and rewards even if the previous reload couldn't restore the old settings.
+- Reusing a recipe ID for a different blueprint no longer grants that blueprint to players who learned the original.
+- Keyboard focus follows the selected Tech Tree tab when the server changes which categories are available. Tier counts and cost headings also fit on smaller screens.
+
+## 1.3.13 - 2026-12-04
+
+### Fixed
+
+- Reduced server work during exploration. Advancement progress now refreshes the Blueprint Journal and Tech Tree only when the active research or crafting rules use that advancement, or its reward changes player progression.
+- The Blueprint Journal uses less server memory when refreshing fragment progress, especially for players who have collected fragments for many blueprints.
+- The Blueprint Analyzer now accepts 48 rounds of .308 Winchester or 36 rounds of 7.92×57 with the default TaCZ pack. Ammo analysis costs at most one stack by default. Datapacks can still set an exact count with `reverse_engineering.input_count`.
+
 ## 1.3.12 - 2026-11-21
 
 ### Changed

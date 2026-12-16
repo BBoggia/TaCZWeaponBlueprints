@@ -30,6 +30,7 @@ import com.gamergaming.taczweaponblueprints.progression.workbench.ResearchIntera
 import com.gamergaming.taczweaponblueprints.progression.workbench.ResearchWorkbenchContext;
 import com.gamergaming.taczweaponblueprints.progression.workbench.ResearchWorkbenchTier;
 import com.gamergaming.taczweaponblueprints.resource.BlueprintDataManager;
+import com.gamergaming.taczweaponblueprints.resource.NativeWorkbenchRecipes;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintCraftingDisposition;
 import com.gamergaming.taczweaponblueprints.resource.research.ProgressionPolicyAccessService;
 import com.gamergaming.taczweaponblueprints.resource.research.ResolvedBlueprintCraftingPolicy;
@@ -71,9 +72,13 @@ public final class CraftingEligibilityService {
         // charges its ingredients in doCraft. Adapter readiness and snapshot
         // capacity only constrain our optional progression policy.
         if (!blueprintsEnabled) {
-            return Evaluation.permitted();
+            return NativeWorkbenchRecipes.currentFilterAllows(menu, requestedRecipeId)
+                    ? Evaluation.permitted() : Evaluation.blocked(Status.UNKNOWN_RECIPE);
         }
         if (magazineRecipe) {
+            if (!NativeWorkbenchRecipes.selectable(menu, player.server.getRecipeManager(), requestedRecipeId)) {
+                return Evaluation.blocked(Status.UNKNOWN_RECIPE);
+            }
             var magazine = MagazineCraftingAccess.validatedRecipe(MagazineCatalog.INSTANCE.publication().catalog(),
                     menu.getBlockId(), requestedRecipeId,
                     id -> player.server.getRecipeManager().byKey(id).map(net.minecraft.world.item.crafting.RecipeHolder::value).orElse(null),
@@ -87,14 +92,32 @@ public final class CraftingEligibilityService {
                 .getCanonicalRecipeId(requestedRecipeId);
         ResourceLocation blueprintId = BlueprintDataManager.SERVER
                 .getBlueprintIdForRecipe(requestedRecipeId);
+        if (canonicalRecipe == null && blueprintId == null) {
+            var catalog = BlueprintDataManager.SERVER.catalogPublication();
+            var nativeRecipes = BlueprintDataManager.SERVER.nativeRecipes(catalog.revision());
+            if (!nativeRecipes.contains(requestedRecipeId)) return Evaluation.blocked(Status.UNKNOWN_RECIPE);
+            var context = preparePolicyContext(player, workbench);
+            if (context == null || context.identity().catalogRevision() != catalog.revision()) {
+                return Evaluation.blocked(Status.POLICY_UNAVAILABLE);
+            }
+            var manager = player.server.getRecipeManager();
+            return nativeRecipes.allows(requestedRecipeId, reservedSlots(menu, catalog.blueprints().size()),
+                    id -> NativeWorkbenchRecipes.current(manager, id),
+                    id -> NativeWorkbenchRecipes.selectable(menu, manager, id))
+                    ? Evaluation.permitted() : Evaluation.blocked(Status.UNKNOWN_RECIPE);
+        }
         Status recipeIdentity = evaluateRecipeIdentity(
                 requestedRecipeId, canonicalRecipe, blueprintId);
         if (recipeIdentity != Status.ALLOWED) {
             return Evaluation.blocked(recipeIdentity);
         }
+        if (!NativeWorkbenchRecipes.selectable(menu, player.server.getRecipeManager(), requestedRecipeId)
+                || !currentBlueprintRecipe(player, requestedRecipeId, BlueprintDataManager.SERVER.getBlueprintDataMap().get(blueprintId))) {
+            return Evaluation.blocked(Status.UNKNOWN_RECIPE);
+        }
         boolean exempt = BlueprintProgressionAccess.isProgressionExempt(blueprintId);
         IPlayerRecipeData playerData = ModAttachments.recipeData(player).orElse(null);
-        if (!exempt && !learned(playerData, blueprintId, requestedRecipeId)) {
+        if (!exempt && !learned(playerData, blueprintId)) {
             return Evaluation.blocked(Status.RECIPE_NOT_LEARNED);
         }
 
@@ -104,7 +127,22 @@ public final class CraftingEligibilityService {
                 : evaluatePolicy(player, blueprintId, policyContext);
     }
 
-    /** Returns the learned, exempt, and permitted magazine recipes this exact menu may craft. */
+    private static boolean currentBlueprintRecipe(ServerPlayer player, ResourceLocation id, BlueprintData data) {
+        // A retained catalog after a failed rebuild must not authorize a replacement under an old ID.
+        return data != null && data.getRecipe() != null && id.equals(data.getRecipeId())
+                && data.getRecipe() == NativeWorkbenchRecipes.current(player.server.getRecipeManager(), id);
+    }
+
+    /** Reserve existing grants before assigning any slots to ordinary third-party results. */
+    private static int reservedSlots(GunSmithTableMenu menu, int blueprints) {
+        var magazines = MagazineCatalog.INSTANCE.publication().catalog();
+        int count = magazines.families().size();
+        return MagazineCraftingAccess.supportsWorkbench(menu.getBlockId())
+                && magazines.status() == TaCZMagazinesAdapter.Status.READY
+                && MagazineCraftingAccess.fitsAccessSnapshot(blueprints, count) ? blueprints + count : blueprints;
+    }
+
+    /** Returns the learned, exempt, magazine and native third-party recipes this exact menu may craft. */
     public static Snapshot snapshot(ServerPlayer player, GunSmithTableMenu menu) {
         if (player == null || menu == null || player.containerMenu != menu) {
             TaCZWeaponBlueprints.LOGGER.info(
@@ -193,6 +231,15 @@ public final class CraftingEligibilityService {
                 id -> player.server.getRecipeManager().byKey(id).map(net.minecraft.world.item.crafting.RecipeHolder::value).orElse(null), catalog.size(),
                 magazine -> magazineEvaluation(player, magazine, policyContext).status() == Status.ALLOWED);
         candidates.addAll(magazineRecipes);
+        var manager = player.server.getRecipeManager();
+        // Filter before evaluating policies, so a recipe on another tab or
+        // station cannot contribute a denial reason to this menu.
+        candidates.removeIf(id -> !NativeWorkbenchRecipes.selectable(menu, manager, id));
+        var nativeRecipes = BlueprintDataManager.SERVER.nativeRecipes(policyContext.identity().catalogRevision())
+                .allowedIds(reservedSlots(menu, catalog.size()),
+                        id -> NativeWorkbenchRecipes.current(manager, id),
+                        id -> NativeWorkbenchRecipes.selectable(menu, manager, id));
+        candidates.addAll(nativeRecipes);
         if (candidates.isEmpty()) {
             logSnapshotDiagnostics(
                     player,
@@ -216,10 +263,14 @@ public final class CraftingEligibilityService {
         for (ResourceLocation recipeId : candidates) {
             ResourceLocation blueprintId = BlueprintDataManager.SERVER
                     .getBlueprintIdForRecipe(recipeId);
-            Evaluation evaluation = magazineRecipes.contains(recipeId)
-                    ? Evaluation.permitted() : blueprintId == null
-                    ? Evaluation.blocked(Status.UNKNOWN_RECIPE)
-                    : evaluatePolicy(player, blueprintId, policyContext);
+            Evaluation evaluation;
+            if (magazineRecipes.contains(recipeId) || nativeRecipes.contains(recipeId)) {
+                evaluation = Evaluation.permitted();
+            } else if (blueprintId == null || !currentBlueprintRecipe(player, recipeId, catalog.get(blueprintId))) {
+                evaluation = Evaluation.blocked(Status.UNKNOWN_RECIPE);
+            } else {
+                evaluation = evaluatePolicy(player, blueprintId, policyContext);
+            }
             if (evaluation.status() == Status.POLICY_UNAVAILABLE
                     || evaluation.status() == Status.CRAFTING_POLICY_MISSING) {
                 denialCounts.merge(evaluation.status(), 1, Integer::sum);
@@ -290,17 +341,13 @@ public final class CraftingEligibilityService {
                     return gun != null && gun.getKind() == BlueprintKind.GUN
                             && !ModConfigs.BLUEPRINT.isItemBlacklisted(id.toString())
                             && (BlueprintProgressionAccess.isProgressionExempt(id)
-                                    || learned(playerData, id, gun.getRecipeId()));
+                                    || learned(playerData, id));
                 });
         return result == Status.ALLOWED ? Evaluation.permitted() : Evaluation.blocked(result);
     }
 
-    private static boolean learned(
-            IPlayerRecipeData playerData,
-            ResourceLocation blueprintId,
-            ResourceLocation recipeId) {
-        return playerData != null && (playerData.hasBlueprint(blueprintId.toString())
-                || playerData.hasRecipe(recipeId.toString()));
+    private static boolean learned(IPlayerRecipeData playerData, ResourceLocation blueprintId) {
+        return playerData != null && playerData.hasBlueprint(blueprintId.toString());
     }
 
     private static KnowledgeCollection collectKnownRecipes(
@@ -311,7 +358,6 @@ public final class CraftingEligibilityService {
             return KnowledgeCollection.missingCapability();
         }
         int resolvedBlueprints = 0;
-        int resolvedRecipes = 0;
         List<String> unresolvedSamples = new ArrayList<>();
         for (String rawBlueprintId : playerData.getLearnedBlueprints()) {
             ResourceLocation blueprintId = ResourceLocation.tryParse(rawBlueprintId);
@@ -323,24 +369,11 @@ public final class CraftingEligibilityService {
                 addDiagnosticSample(unresolvedSamples, "blueprint:" + rawBlueprintId);
             }
         }
-        for (String rawRecipeId : playerData.getLearnedRecipes()) {
-            ResourceLocation recipeId = ResourceLocation.tryParse(rawRecipeId);
-            ResourceLocation canonical = recipeId == null
-                    ? null
-                    : BlueprintDataManager.SERVER.getCanonicalRecipeId(recipeId);
-            if (canonical != null) {
-                destination.add(canonical);
-                resolvedRecipes++;
-            } else {
-                addDiagnosticSample(unresolvedSamples, "recipe:" + rawRecipeId);
-            }
-        }
         return new KnowledgeCollection(
                 true,
                 playerData.getLearnedBlueprints().size(),
                 playerData.getLearnedRecipes().size(),
                 resolvedBlueprints,
-                resolvedRecipes,
                 unresolvedSamples);
     }
 
@@ -360,7 +393,7 @@ public final class CraftingEligibilityService {
                         + "workstation={}, contextTier={}, resolvedTier={}, "
                         + "unrestricted={}, enforceTiers={}, creative={}, bypassTier={}, "
                         + "bypassGates={}, capabilityPresent={}, learnedBlueprints={} "
-                        + "(resolved={}), learnedRecipes={} (resolved={}), catalog={}, "
+                        + "(resolved={}), savedRecipeIds={}, catalog={}, "
                         + "policies={}, knownCandidates={}, exemptCandidates={}, candidates={}, "
                         + "allowed={}, denials={}, unresolvedKnowledgeSample={}, "
                         + "candidateSample={}, allowedSample={}, denialSample={}",
@@ -378,7 +411,6 @@ public final class CraftingEligibilityService {
                 knowledge.learnedBlueprints(),
                 knowledge.resolvedBlueprints(),
                 knowledge.learnedRecipes(),
-                knowledge.resolvedRecipes(),
                 context.catalog().size(),
                 context.policies().size(),
                 knownCandidates,
@@ -411,14 +443,13 @@ public final class CraftingEligibilityService {
             int learnedBlueprints,
             int learnedRecipes,
             int resolvedBlueprints,
-            int resolvedRecipes,
             List<String> unresolvedSamples) {
         private KnowledgeCollection {
             unresolvedSamples = List.copyOf(unresolvedSamples);
         }
 
         private static KnowledgeCollection missingCapability() {
-            return new KnowledgeCollection(false, 0, 0, 0, 0, List.of());
+            return new KnowledgeCollection(false, 0, 0, 0, List.of());
         }
     }
 

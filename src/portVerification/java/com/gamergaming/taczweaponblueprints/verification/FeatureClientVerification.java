@@ -33,6 +33,18 @@ final class FeatureClientVerification {
             verifySheetToolbar(mc, (TechTreeSheetScreen) mc.screen);
             screenshot(mc,"research-tree");
             PacketDistributor.sendToServer(new ResearchBenchActionPacket(menu.containerId,101,ResearchBenchResearchAction.SELECT,Optional.of(FeatureVerification.PATH_TARGET)));
+        } else if (stage == 121 || stage == 123) {
+            if (!(mc.player.containerMenu instanceof ResearchBenchMenu menu) || !menu.preview().researchable()
+                    || menu.preview().unlockCount() != 1 || !ClientResearchState.publication().graph().edges().isEmpty()) return;
+            require(!com.gamergaming.taczweaponblueprints.init.ModConfigs.BLUEPRINT.progressionSnapshot().requireEarlierResearch(),
+                    "client receives server prerequisite preference");
+            require(ClientResearchState.publication().journal().entries().stream().allMatch(e -> e.prerequisiteCount()==0),
+                    "Journal hides optional prerequisites");
+            require(menu.preview().routeFingerprint().isPresent() && !menu.preview().pathPurchase(),
+                    "client can confirm a target-only quote");
+            screenshot(mc, stage == 121 ? "research-optional" : "research-print");
+            PacketDistributor.sendToServer(new ResearchBenchActionPacket(menu.containerId, stage, ResearchBenchResearchAction.RESEARCH,
+                    Optional.of(FeatureVerification.PATH_TARGET), menu.preview().routeFingerprint()));
         } else if(stage==103) {
             if(!(mc.player.containerMenu instanceof ResearchBenchMenu menu) || !menu.preview().researchable())return;
             require(menu.preview().routeFingerprint().isPresent() && menu.preview().unlockCount()>1,"client receives complete priced route and commit fingerprint");

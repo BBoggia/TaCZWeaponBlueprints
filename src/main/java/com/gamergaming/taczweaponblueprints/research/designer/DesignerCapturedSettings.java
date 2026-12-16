@@ -52,6 +52,10 @@ public final class DesignerCapturedSettings {
         if (!cls.isRecord() || !cls.getPackageName().startsWith("com.gamergaming.taczweaponblueprints."))
             throw new IllegalArgumentException("Unsupported captured settings type " + cls.getName());
         var components = cls.getRecordComponents(); var object = value.getAsJsonObject().deepCopy();
+        if (cls == BlueprintProgressionConfigSnapshot.class && !object.has("requireEarlierResearch")) {
+            // Captures made before this setting always used prerequisite paths.
+            object.addProperty("requireEarlierResearch", true);
+        }
         if (cls == BlueprintProgressionConfigSnapshot.class && !object.has("domainSettings")) {
             var domains = new JsonObject(); domains.addProperty("ammo", "PROFILE");
             domains.addProperty("attachments", "PROFILE"); object.add("domainSettings", domains);

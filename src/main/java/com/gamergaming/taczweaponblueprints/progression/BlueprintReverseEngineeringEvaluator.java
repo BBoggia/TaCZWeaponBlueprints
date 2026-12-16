@@ -163,9 +163,19 @@ public final class BlueprintReverseEngineeringEvaluator {
         if (data == null || policy == null) {
             throw new IllegalArgumentException("reverse-engineering data and policy cannot be null");
         }
-        return policy.inputCount().orElseGet(() -> data.getKind() == BlueprintKind.AMMO
-                ? data.getCanonicalOutputCount()
-                : 1);
+        if (policy.inputCount().isPresent()) {
+            return policy.inputCount().get();
+        }
+        if (data.getKind() != BlueprintKind.AMMO) {
+            return 1;
+        }
+        int batch = data.getCanonicalOutputCount();
+        // Use the server recipe's ammo type to price every copy of that ammo consistently.
+        ItemStack output = data.getRecipe() == null ? ItemStack.EMPTY : data.getRecipe().getOutput();
+        if (output == null || output.isEmpty()) {
+            return batch;
+        }
+        return Math.min(batch, Math.max(1, output.getMaxStackSize()));
     }
 
     private static Status mapPhysicalStatus(PhysicalItemBlueprintResolver.Status status) {

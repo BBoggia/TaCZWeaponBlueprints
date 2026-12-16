@@ -1,6 +1,6 @@
 # [TaCZ] Weapon Research & Blueprints
 
-See the [1.3.12 release notes](docs/releases/1.3.12.md) for the dedicated-server crash fix and Research Bench changes.
+See the [1.3.14 release notes](docs/releases/1.3.14.md) for changes to research categories, crafting access and custom Tech Trees.
 
 This branch targets Minecraft 1.21.1 with NeoForge. Forge 1.20.1 has a separate build. See
 [NeoForge development](docs/neoforge-development.md) for the port's dependencies,
@@ -82,7 +82,7 @@ stock, research restrictions, and modpack examples.
 
 ## Requirements
 
-These requirements apply to NeoForge 1.3.12. The [release notes](docs/releases/1.3.12.md) also list the requirements for Forge 1.20.1.
+These requirements apply to NeoForge 1.3.14. The [release notes](docs/releases/1.3.14.md) also list the requirements for Forge 1.20.1.
 
 | Component | Version |
 | --- | --- |
@@ -98,7 +98,7 @@ JEI 19.x and EMI 1.1.x for Minecraft 1.21.1 NeoForge are optional client-side in
 Use the official NeoForge TaCZ build and remove the unofficial port; both use
 the same mod ID. The Forge TaCZ JAR is incompatible with this loader. Newer
 versions are accepted by the dependency requirement; API
-changes can still require a compatibility update. The packaged 1.3.11 client and dedicated server passed blueprint learning, crafting, and research checks with the official TaCZ 1.2.0-hotfix. See the [integration notes](docs/tacz-compatibility.md).
+changes can still require a compatibility update. The packaged 1.3.14 client and dedicated server passed blueprint learning, crafting, and research checks with the official TaCZ 1.2.0-hotfix. See the [integration notes](docs/tacz-compatibility.md).
 For a first NeoForge installation, start a new world;
 migration of Forge 1.20.1 worlds and player progress is not supported.
 
@@ -117,6 +117,11 @@ for common progression choices. **Advanced Settings** retains detailed controls
 in seven searchable categories. Both views share a draft: review the Gameplay
 Summary, then Apply or Discard. Editing world/server settings requires operator
 permission level 2. At the main menu, Local Defaults edits local configuration.
+
+To let players buy one blueprint without buying earlier ones, turn off
+**Require earlier research** in **World & Server Settings → Quick Setup**.
+The [research rules](docs/research-path-purchases.md#require-earlier-research)
+still check the selected blueprint's tier, discovery, milestones and costs.
 
 To research ammo and attachments with the bundled Tech Trees, set **Ammo research**
 and **Attachment research** to **Enabled** in Quick Setup, keep **Research** on,
@@ -194,6 +199,8 @@ All `/gg` commands require permission level 2.
 | `/gg progression criteria increment <targets> <criterion> <amount>` | Add progress without exceeding the saved limit. |
 | `/gg progression criteria reset <targets> <criterion>` | Clear one custom criterion without changing other progression. |
 | `/gg research status` | Audit the active research profile and live catalog. |
+| `/gg research status <profile_id>` | Compare an [exported profile](docs/research-designer-export.md#activate-the-datapack-on-a-server) with the tree the server is using. |
+| `/gg research profiles [page]` | List loaded profiles. Click an ID to copy it. |
 | `/gg research inspect <blueprint_id>` | Explain one blueprint's research and crafting assignments. |
 | `/gg research setup assess` | Recommend a discovery preset for the current server. |
 | `/gg research setup preview <preset>` | Preview a preset without changing server state. |

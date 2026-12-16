@@ -38,7 +38,10 @@ public final class ClientVerification {
                     mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
                 }
                 if(mc.screen instanceof TitleScreen&&!connecting || mc.screen instanceof DisconnectedScreen && ++wait>80){
-                    if(++attempts>3)throw new IllegalStateException("Too many connection attempts");
+                    // The LAN guest starts alongside the host, before the host has loaded
+                    // its world and opened the port. Dedicated servers are ready at launch.
+                    int limit = Boolean.getBoolean("wrb.verifyRemotePeer") ? 8 : 3;
+                    if (++attempts > limit) throw new IllegalStateException("Too many connection attempts");
                     connecting=true;wait=0;
                     if (Boolean.getBoolean("wrb.verifyIntegrated") && !Boolean.getBoolean("wrb.verifyRemotePeer")) {
                         mc.createWorldOpenFlows().openWorld("packaged-integrated-world", () -> mc.setScreen(new TitleScreen()));
@@ -47,6 +50,11 @@ public final class ClientVerification {
                         ConnectScreen.startConnecting(new TitleScreen(),mc,ServerAddress.parseString(address),new ServerData("WRB Core QA",address,ServerData.Type.OTHER),false,null);
                     }
                 }
+                return;
+            }
+            if (LifecycleVerification.enabled() && mc.screen instanceof net.minecraft.client.gui.screens.WinScreen) {
+                mc.player.respawn();
+                mc.setScreen(null);
                 return;
             }
             if(expected==0)return;
@@ -65,7 +73,12 @@ public final class ClientVerification {
             @SuppressWarnings("unchecked") var recipes=(Map<ResourceLocation,List<ResourceLocation>>)field.get(screen);
             boolean visible=recipes.values().stream().anyMatch(ids->ids.contains(id));
             // A received packet queues one widget rebuild, so allow a frame before asserting.
-            if(visible!=shouldKnow&&wait<100)return;
+            boolean equipment = recipes.values().stream().anyMatch(ids -> ids.contains(CoreVerification.EQUIPMENT));
+            boolean omitted = recipes.values().stream().anyMatch(ids -> ids.contains(CoreVerification.OMITTED));
+            if ((visible != shouldKnow || !equipment || omitted) && wait < 100) return;
+            require(equipment && !omitted && access.allowedRecipeIds().contains(CoreVerification.EQUIPMENT.toString())
+                    && !access.allowedRecipeIds().contains(CoreVerification.OMITTED.toString()),
+                    "equipment screen and server agree at stage " + expected);
             require(visible==shouldKnow,"native recipe screen visibility at stage "+expected);
             require(access.allowedRecipeIds().contains(id.toString())==shouldKnow,"server allow-list at stage "+expected);
             if(shouldKnow)require(ModAttachments.recipeData(mc.player).orElseThrow().getLearnedBlueprints().contains(CoreVerification.TARGET.toString()),"client learned knowledge at stage "+expected);

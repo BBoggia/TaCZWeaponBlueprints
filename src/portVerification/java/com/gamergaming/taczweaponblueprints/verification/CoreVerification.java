@@ -40,6 +40,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class CoreVerification {
     public static final String ID = "wrb_core_verification";
     static final ResourceLocation TARGET = ResourceLocation.parse("tacz:ak47");
+    static final ResourceLocation EQUIPMENT = ResourceLocation.parse("wrbfixture:helmet");
+    static final ResourceLocation OMITTED = ResourceLocation.parse("wrbfixture:no_tab");
     static final BlockPos BENCH = new BlockPos(0, 80, 0);
     static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
     static final List<String> checks = new ArrayList<>();
@@ -99,6 +101,7 @@ public final class CoreVerification {
                 ModAttachments.recipeData(player).orElseThrow().deserializeNBT(new CompoundTag());
                 player.setItemInHand(InteractionHand.MAIN_HAND,BlueprintItem.createBlueprint(TARGET.toString()));
                 fillIngredients();open(false);
+                checkEquipment();
                 var before=inventory();
                 require(CraftingEligibilityService.evaluate(player,menu(),blueprint.getRecipeId()).status()==CraftingEligibilityService.Status.RECIPE_NOT_LEARNED,"unlearned recipe denied by server");
                 menu().doCraft(blueprint.getRecipeId(),player);
@@ -129,6 +132,7 @@ public final class CoreVerification {
                 checkCraft("tiered workbench");
                 outputs().forEach(ItemEntity::discard);
                 player.getInventory().clearContent();fillIngredients();open(true);
+                checkEquipment();
                 require(CraftingEligibilityService.evaluate(player,menu(),blueprint.getRecipeId()).status()==CraftingEligibilityService.Status.WORKBENCH_TIER_REQUIRED,"native table enforces default tier restriction");
                 var before=inventory();menu().doCraft(blueprint.getRecipeId(),player);
                 require(same(before,inventory())&&outputs().isEmpty(),"insufficient bench tier consumes nothing and creates nothing");
@@ -180,6 +184,46 @@ public final class CoreVerification {
         } else require(CraftingWorkbenchBlock.placeCompleteStructure(level,BENCH,ModBlocks.WORKBENCH_LVL3.get().defaultBlockState()),"tiered workbench places both halves");
         level.getBlockState(BENCH).useWithoutItem(level,player,new BlockHitResult(Vec3.atCenterOf(BENCH),Direction.UP,BENCH,false));
         require(player.containerMenu instanceof GunSmithTableMenu&&menu().stillValid(player),"physical workbench opens valid native menu");
+    }
+    static void checkEquipment() {
+        var original = inventory();
+        var access = CraftingEligibilityService.snapshot(player, menu()).allowedRecipeIds();
+        require(server.getRecipeManager().byKey(OMITTED).isPresent() && !access.contains(OMITTED.toString())
+                && access.contains(EQUIPMENT.toString()), "equipment access respects workstation tabs");
+        var ingredient = net.minecraft.world.item.Items.COBBLESTONE;
+        var helmet = net.minecraft.world.item.Items.LEATHER_HELMET;
+        int count = player.getInventory().countItem(ingredient);
+        require(player.getInventory().add(new ItemStack(ingredient, 3)), "provide equipment materials");
+        var before = inventory();
+        var area = player.getBoundingBox().inflate(6);
+        menu().doCraft(OMITTED, player);
+        require(same(before, inventory()) && player.serverLevel().getEntitiesOfClass(ItemEntity.class, area,
+                e -> e.getItem().is(net.minecraft.world.item.Items.COMPASS)).isEmpty(), "direct craft on missing tab rejected without mutation");
+        menu().doCraft(EQUIPMENT, player);
+        var drops = player.serverLevel().getEntitiesOfClass(ItemEntity.class, area, e -> e.getItem().is(helmet));
+        int received = player.getInventory().countItem(helmet) + drops.stream().mapToInt(e -> e.getItem().getCount()).sum();
+        require(received == 1 && player.getInventory().countItem(ingredient) == count + 1,
+                "native equipment craft charges once and creates one result");
+        drops.forEach(ItemEntity::discard);
+
+        var repeated = ResourceLocation.parse("wrbfixture:repeated");
+        require(access.contains(repeated.toString()), "Workbench accepts repeated ingredient fixture");
+        player.getInventory().items.forEach(stack -> {
+            if (stack.is(ingredient)) stack.setCount(0);
+        });
+        require(player.getInventory().add(new ItemStack(ingredient, 2)), "provide half the repeated cost");
+        before = inventory();
+        menu().doCraft(repeated, player);
+        require(same(before, inventory()) && player.serverLevel().getEntitiesOfClass(ItemEntity.class, area,
+                e -> e.getItem().is(helmet)).isEmpty(), "a stack cannot pay two recipe rows");
+        require(player.getInventory().add(new ItemStack(ingredient, 2)), "provide full repeated cost");
+        menu().doCraft(repeated, player);
+        drops = player.serverLevel().getEntitiesOfClass(ItemEntity.class, area, e -> e.getItem().is(helmet));
+        require(player.getInventory().countItem(ingredient) == 0 && drops.size() == 1
+                && drops.get(0).getItem().getCount() == 1, "repeated rows charge four and create one result");
+        drops.forEach(ItemEntity::discard);
+        for (int i = 0; i < original.size(); i++) player.getInventory().setItem(i, original.get(i));
+        player.inventoryMenu.broadcastFullState();
     }
     static void fillIngredients(){
         ingredients=blueprint.getRecipe().getInputs().stream().map(input->input.getIngredient().getItems()[0].copyWithCount(input.getCount())).toList();

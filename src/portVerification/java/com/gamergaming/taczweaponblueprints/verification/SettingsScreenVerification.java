@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import me.fzzyhmstrs.fzzy_config.api.ConfigApiJava;
 
 final class SettingsScreenVerification {
-    private static int category, delay, popupStep, searchStep;
+    private static int category, delay, popupStep, searchStep, profileStep;
     private static boolean started, inside, done, checkedPage, quickDone, personalDone, recipesDone, usabilityDone;
     private static Map<String,String> original;
     private static AdvancedSettingsScreen screen;
@@ -66,6 +66,42 @@ final class SettingsScreenVerification {
         }
         if(!inside){
             click("settings.taczweaponblueprints.ui.category."+categories.get(category).name().toLowerCase(Locale.ROOT));inside=true;checkedPage=false;delay=3;return false;
+        }
+        if (categories.get(category) == SettingsCatalog.Category.INTEGRATIONS && profileStep < 3) {
+            if (profileStep == 0) {
+                pressFirstEditor();
+                require(mc.screen != screen, "keyboard opens profile choices");
+                mc.screen.resize(mc, 320, 240);
+                profileStep++; delay=4; return false;
+            }
+            var draft = ClientSettingsAccess.draft().orElseThrow();
+            var picker = mc.screen;
+            var widgets = picker.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
+            if (profileStep == 1) {
+                require(widgets.stream().allMatch(w -> w.getX() >= 0 && w.getX()+w.getWidth() <= 320
+                        && w.getY() >= 0 && w.getY()+w.getHeight() <= 240), "profile picker fits a compact screen");
+                try { FeatureClientVerification.screenshot(mc, "settings-profile"); }
+                catch (Exception ex) { throw new IllegalStateException(ex); }
+                var box = widgets.stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
+                box.setValue("test:unloaded");
+                require(!draft.dirty(), "typing an ID does not queue or apply it");
+                widgets.stream().filter(w -> w.getY() == 99).map(Button.class::cast).findFirst().orElseThrow().onPress();
+                require(draft.baseline().profiles().orElseThrow().listed(box.getValue()), "selecting a loaded row fills the exact ID");
+                box.setValue("test:unloaded");
+                var queue = widgets.stream().filter(w -> w.getX()>picker.width/2 && w.getY()==picker.height-26)
+                        .map(Button.class::cast).findFirst().orElseThrow();
+                require(queue.active, "a staged ID is permitted");
+                queue.onPress();
+                require(mc.screen == screen && draft.dirty() && original.equals(FzzySettingsAdapter.capture(ModConfigs.BLUEPRINT)),
+                        "profile selection queues a draft without changing the live config");
+                pressFirstEditor();
+                profileStep++; delay=4; return false;
+            }
+            widgets.stream().filter(w -> w.getY()==21).map(Button.class::cast).findFirst().orElseThrow().onPress();
+            widgets.stream().filter(w -> w.getX()>picker.width/2 && w.getY()==picker.height-26)
+                    .map(Button.class::cast).findFirst().orElseThrow().onPress();
+            require(mc.screen == screen && !draft.dirty(), "restoring the configured ID clears the staged profile");
+            profileStep++; delay=3; return false;
         }
         if(!checkedPage){
             checkedPage=true;

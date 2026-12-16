@@ -24,7 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public class NetworkHandler {
-    public static final String PROTOCOL_VERSION = "neoforge-4";
+    public static final String PROTOCOL_VERSION = "neoforge-5";
     // A random per-server seed prevents a partial chunk set from an earlier
     // connection being mistaken for a new sync after reconnecting.
     private static final AtomicLong SYNC_SEQUENCE =
@@ -84,19 +84,17 @@ public class NetworkHandler {
     }
 
     public static void syncPlayerRecipeData(ServerPlayer player) {
-        syncPlayerRecipeData(player, true);
+        syncPlayerRecipeData(player, false);
     }
 
-    private static void syncPlayerRecipeData(
-            ServerPlayer player,
-            boolean refreshCraftingWorkbench) {
-        if (refreshCraftingWorkbench) {
-            refreshOpenCraftingWorkbench(player);
-        }
-        ModAttachments.recipeData(player).ifPresent(recipeData -> {
-            BlueprintDataManager.SERVER.migrateLegacyUnlocks(recipeData);
+    private static void syncPlayerRecipeData(ServerPlayer player, boolean includeCatalog) {
+        var data = ModAttachments.recipeData(player);
+        data.ifPresent(recipeData -> BlueprintDataManager.SERVER.migrateLegacyUnlocks(recipeData));
+        refreshOpenCraftingWorkbench(player);
+        if (includeCatalog) syncBlueprintData(player);
+        data.ifPresent(recipeData -> {
             var activeRecipes = RecipeSyncFilter.activeLearnedRecipes(
-                    recipeData.getLearnedRecipes(),
+                    java.util.Set.of(),
                     recipeData.getLearnedBlueprints(),
                     BlueprintDataManager.SERVER.getBlueprintDataMap(),
                     BlueprintDataManager.SERVER.getRecipeToBlueprintMap(),
@@ -156,9 +154,7 @@ public class NetworkHandler {
     }
 
     public static void syncAllPlayerData(ServerPlayer player) {
-        refreshOpenCraftingWorkbench(player);
-        syncBlueprintData(player);
-        syncPlayerRecipeData(player, false);
+        syncPlayerRecipeData(player, true);
     }
 
     public static void sendResearchBenchPreview(

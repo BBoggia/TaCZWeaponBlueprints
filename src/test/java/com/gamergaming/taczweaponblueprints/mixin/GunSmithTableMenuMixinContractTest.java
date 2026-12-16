@@ -196,6 +196,35 @@ class GunSmithTableMenuMixinContractTest {
     }
 
     @Test
+    void nativeSelectionAndCraftingUseTheSameIndexDuringRecovery() throws Exception {
+        var handler = GunSmithTableMenuMixin.class.getDeclaredMethod("taczweaponblueprints$workbenchIndex", ResourceLocation.class);
+        var redirect = handler.getAnnotation(Redirect.class);
+        assertEquals(3, redirect.require());
+        assertEquals(3, redirect.allow());
+        assertArrayEquals(new String[] {"<init>", "canSelectRecipe", "getRecipe"}, redirect.method());
+        for (String method : redirect.method()) {
+            assertEquals(1, relatedMethodCalls(GunSmithTableMenu.class, method).stream()
+                    .filter(call -> call.endsWith("TimelessAPI.getCommonBlockIndex")).count(), method);
+        }
+    }
+
+    @Test
+    void ingredientPlanIsCheckedOnceBeforeAnyExtraction() throws Exception {
+        var handler = GunSmithTableMenuMixin.class.getDeclaredMethod("taczweaponblueprints$checkIngredients",
+                Player.class, GunSmithTableRecipe.class, IItemHandler.class, CallbackInfo.class,
+                it.unimi.dsi.fastutil.ints.Int2IntArrayMap.class);
+        var inject = handler.getAnnotation(Inject.class);
+        assertArrayEquals(new String[]{CRAFT_LAMBDA + CRAFT_LAMBDA_DESCRIPTOR}, inject.method());
+        assertTrue(inject.cancellable());
+        assertEquals(1, inject.require());
+        assertEquals(1, inject.allow());
+        var calls = relatedMethodCalls(GunSmithTableMenu.class, CRAFT_LAMBDA);
+        int keySet = indexEndingWith(calls, "Int2IntArrayMap.keySet");
+        assertTrue(keySet > indexEndingWith(calls, "Int2IntArrayMap.put"));
+        assertTrue(keySet >= 0 && keySet < indexEndingWith(calls, "IItemHandler.extractItem"));
+    }
+
+    @Test
     void upstreamCopiesTheRecipeResultBeforeSplittingCraftedStacks() throws IOException {
         assertTrue(relatedMethodCalls(GunSmithTableMenu.class, "doCraft").stream()
                 .anyMatch(call -> call.endsWith("GunSmithTableRecipe.getResultItem")));

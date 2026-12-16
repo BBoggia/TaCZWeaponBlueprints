@@ -91,7 +91,8 @@ public final class AdvancedSettingsScreen extends PopupWidgetScreen {
                     if(!entry.condition().active(editor)) explanation += "\n"+Component.translatable(entry.condition().reasonKey()).getString();
 
                     labelButton.setTooltip(Tooltip.create(Component.literal(label.getString()+"\n"+explanation)));
-                    var widget=SettingsEditors.create(field(entry.field()),()->{if(!rebuilding && writable())session.set(entry.field(),FzzySettingsAdapter.captureField(editor,entry.field()));});
+                    AbstractWidget widget=entry.field().equals(SettingsProfiles.FIELD)
+                            ? profileButton() : SettingsEditors.create(field(entry.field()),()->{if(!rebuilding && writable())session.set(entry.field(),FzzySettingsAdapter.captureField(editor,entry.field()));});
                     widget.setX(width-166);widget.setY(y);widget.setWidth(150);
                     widget.active = writable() && entry.condition().active(editor);
                     var guarded=new SettingsFieldWidget(widget,()->writable() && entry.condition().active(editor), label);
@@ -110,6 +111,16 @@ public final class AdvancedSettingsScreen extends PopupWidgetScreen {
         apply.active=writable() && session.dirty();
         refresh.active=!ClientSettingsAccess.pending();
     }
+    private Button profileButton() {
+        String id = SettingsValues.scalar(session.preview().get(SettingsProfiles.FIELD));
+        var button = Button.builder(Component.translatable("settings.taczweaponblueprints.profiles.choose", id),
+                b -> {
+                    if (writable()) minecraft.setScreen(new ProfileSelectionScreen(this, session));
+                }).build();
+        button.setTooltip(Tooltip.create(Component.translatable("settings.taczweaponblueprints.profiles.edit", id)));
+        return button;
+    }
+
     private void rememberPage() { if(category!=null && query.isBlank())pages.put(category,page); }
     private boolean writable() {
         return session!=null && session==ClientSettingsAccess.draft().orElse(null) && session.baseline().editable() && !ClientSettingsAccess.pending()

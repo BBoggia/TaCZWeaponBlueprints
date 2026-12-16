@@ -9,7 +9,8 @@ public final class SettingsCatalog {
     public enum QuickControl {
         /** Several coordinated writes. Its first field only anchors availability and navigation. */
         PACE("balancePreset", "scrapLootPercent", "researchCostPercent", "tierTwoResearchCostPercent", "tierThreeResearchCostPercent"),
-        BLUEPRINTS("enableBlueprints"), RESEARCH("enableResearch"), AMMO_RESEARCH("ammoResearch"),
+        BLUEPRINTS("enableBlueprints"), RESEARCH("enableResearch"),
+        EARLIER_RESEARCH("requireEarlierResearch"), AMMO_RESEARCH("ammoResearch"),
         ATTACHMENT_RESEARCH("attachmentResearch"), RESEARCH_ACCESS("researchAccess"),
         CRAFTING_TIERS("progressionPreset", "customEnforceResearchTiers", "customEnforceCraftingTiers"),
         DISCOVERY("balancePreset"), COSTS("researchCostMode"), GUNSMITH("enableGunsmith"), BALLISTICS_RESEARCHER("enableBallisticsResearcher");
@@ -33,7 +34,7 @@ public final class SettingsCatalog {
     }
     private static Map<String, Entry> build() {
         Map<String, Entry> entries = new LinkedHashMap<>();
-        add(entries, Category.RESEARCH, "researchAccess enableBlueprints enableDiscoveryTracking enableJournal enableResearch researchCostMode researchCostPercent tierTwoResearchCostPercent tierThreeResearchCostPercent treeResearchResultMode creativeBypassesResearchCost ammoResearch attachmentResearch progressionPreset ammoCraftingStrategy attachmentCraftingStrategy");
+        add(entries, Category.RESEARCH, "researchAccess enableBlueprints enableDiscoveryTracking enableJournal enableResearch requireEarlierResearch researchCostMode researchCostPercent tierTwoResearchCostPercent tierThreeResearchCostPercent treeResearchResultMode creativeBypassesResearchCost ammoResearch attachmentResearch progressionPreset ammoCraftingStrategy attachmentCraftingStrategy");
         add(entries, Category.DISCOVERY, "balancePreset maximumUndiscoveredVisibility blueprintSpawnChance minBlueprints maxBlueprints");
         add(entries, Category.ECONOMY, "researchCurrencyKind researchCurrencyItem enableScrapLoot scrapLootBudget scrapLootPercent researchPointCap enableResearchPointAwards enableCombatResearchPointAwards researchDataBehavior researchDataAllowLearned researchDataAllowUndiscovered enableResearchDataLoot");
         add(entries, Category.ANALYZER, "fragmentPreset duplicateBlueprintPolicy allowUnlearnedRecycling foundWeaponRecoveryMode exactFragmentThresholds customFragmentMode tierOneFragmentThreshold tierTwoFragmentThreshold tierThreeFragmentThreshold fragmentRetainedProgressCap fragmentDiscountType fragmentDiscountValue learnedTargetFragmentResearchPoints fragmentLootReplacementPercent");

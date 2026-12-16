@@ -57,6 +57,17 @@ a newer snapshot. Independent crafting-tier changes copy the old preset-resolved
 research flag into Custom before changing crafting. Explicit research access,
 item overrides, and dormant values are retained.
 
+## Active Research Profile
+
+The NeoForge settings reply includes profile choices only for operators.
+It sends up to 256 sorted IDs with tree titles within the existing 192 KiB
+packet limit. The full configuration takes priority. Use
+`/gg research profiles [page]` and paste an ID if the list is incomplete.
+The picker accepts staged IDs and queues the same string field as the native
+editor. Apply uses the existing permission, revision and validation checks.
+The response format requires matching `neoforge-5` clients and servers.
+Forge retains the native Fzzy field and its existing network format.
+
 ## Fzzy integration
 
 The adapter targets the pinned Fzzy Config 0.7.7+fix1 binary. Its public screen
@@ -144,8 +155,8 @@ world. These focused checks do not replace the full packaged release matrix.
 
 ## Quick Setup and effective summary
 
-Quick Setup edits the existing progression, research, category access, station
-access, crafting levels, discovery, cost-channel, and villager fields. Category
+Quick Setup edits progression, research, **Require earlier research**, category
+access, station access, crafting levels, discovery, costs and villager settings. Category
 choices retain Follow modpack, On, and Off. Existing PRESET station access appears
 as Follow existing rules. Custom discovery stays Custom, and changing its preset
 does not erase the dormant custom values. The independent Workbench levels

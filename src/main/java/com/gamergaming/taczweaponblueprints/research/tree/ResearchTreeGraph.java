@@ -139,6 +139,16 @@ public final class ResearchTreeGraph {
         return new ResearchTreeGraph(updated, edges, requirementGroups);
     }
 
+    /** Drop purchase links only after layout, rank normalization and disclosure checks. */
+    ResearchTreeGraph withoutRequirements() {
+        if (requirementGroups.isEmpty() && edges.isEmpty()) return this;
+        var independent = nodes.stream().map(node -> new Node(node.ordinal(), node.sourceOrdinal(),
+                node.blueprintId(), node.nameKey(), node.itemType(), node.displaySlotId(), node.visibility(),
+                node.learned(), node.discovered(), node.policyEligible(), node.pointCost(), node.ingredientTypeCount(),
+                0, 0, node.availability(), node.benchTier())).toList();
+        return new ResearchTreeGraph(independent, List.of(), List.of());
+    }
+
     public Optional<Node> node(ResourceLocation blueprintId) {
         return blueprintId == null ? Optional.empty() : Optional.ofNullable(nodesById.get(blueprintId));
     }

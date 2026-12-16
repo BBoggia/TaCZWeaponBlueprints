@@ -740,7 +740,7 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
                             ? BlueprintResearchDataManager.INSTANCE.planningAccessFor(data)
                             : null;
             BlueprintResearchPolicy policy = planningAccess == null
-                    ? resolvePolicy(player, targetId).orElse(null)
+                    ? BlueprintResearchDataManager.INSTANCE.printingResolverFor(data).apply(targetId)
                     : planningAccess.policyResolver().apply(targetId);
             boolean progressionExempt = planningAccess == null
                     ? com.gamergaming.taczweaponblueprints.progression.BlueprintProgressionAccess

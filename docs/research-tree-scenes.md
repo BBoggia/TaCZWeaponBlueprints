@@ -563,7 +563,7 @@ batches apply only to direct learning.
 Both research result modes carry an opaque quote identity in the existing
 preview and action fields. Printing and learning have different identity
 formats. The server requires the matching current identity before either
-purchase. NeoForge protocol `neoforge-4` requires matching clients and servers.
+purchase. NeoForge protocol `neoforge-5` requires matching clients and servers.
 A hold captures its quote and duration at the first press, cancels when its
 purchase changes, and requires release before another hold. Balance-only
 refreshes and material-page changes preserve an otherwise unchanged quote.

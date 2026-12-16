@@ -34,7 +34,8 @@ final class FeatureVerification {
     static boolean enabled() { return Boolean.getBoolean("wrb.verifyFeatures"); }
     static final BlockPos STATION = new BlockPos(0, 85, 0);
     static List<ResourceLocation> targets;
-    static int price, unlocks;
+    static int price, unlocks, targetPrice;
+    static CompoundTag beforeResearch;
     static BlueprintRecyclerPreview analysis;
     static Villager merchant;
     static MerchantOffer trade;
@@ -79,7 +80,51 @@ final class FeatureVerification {
                 require(menu.selectedBlueprint().filter(PATH_TARGET::equals).isPresent(),"network selection reaches authoritative Research Bench");
                 require(menu.preview().researchable(),"funded path is researchable: "+menu.preview());
                 price=menu.preview().pointCost();unlocks=menu.preview().unlockCount();
-                require(unlocks>1 && price>0,"research preview prices a multi-blueprint path");send(103);
+                require(unlocks>1 && price>0,"research preview prices a multi-blueprint path");
+                beforeResearch = data().serializeNBT().copy();
+                var original = menu.preview().routeFingerprint();
+                var prior = BlueprintResearchDataManager.INSTANCE.playerPublicationFor(data()).tree();
+                targetPrice = prior.graph().node(PATH_TARGET).orElseThrow().pointCost();
+                changeResearch(false, TreeResearchResultMode.DIRECT_LEARN);
+                var current = BlueprintResearchDataManager.INSTANCE.playerPublicationFor(data()).tree();
+                require(current.graph().edges().isEmpty() && current.graph().requirementGroups().isEmpty()
+                        && prior.techTree().equals(current.techTree()), "skipping earlier research preserves placement and hides requirement links");
+                require(current.graph().node(PATH_TARGET).orElseThrow().benchTier()
+                        == prior.graph().node(PATH_TARGET).orElseThrow().benchTier(), "optional research keeps target tier");
+                var stale = menu.handleAction(player, ResearchBenchResearchAction.RESEARCH,
+                        Optional.of(PATH_TARGET), original).orElseThrow();
+                require(stale.code() == ResearchBenchMenu.ActionResultCode.STALE_PREVIEW
+                        && data().getLearnedBlueprints().isEmpty() && player.getInventory().countItem(ModItems.SCRAP.get()) == 1920,
+                        "old confirmation after a live prerequisite switch spends nothing");
+                require(menu.preview().pointCost() == targetPrice && targetPrice < price && menu.preview().unlockCount() == 1,
+                        "new quote contains only the selected blueprint");
+                send(121);
+            } else if (stage == 122) {
+                require(data().getLearnedBlueprints().equals(Set.of(PATH_TARGET.toString()))
+                        && player.getInventory().countItem(ModItems.SCRAP.get()) == 1920 - targetPrice
+                        && data().getResearchPoints() == 137, "single-target purchase debits its exact Scrap price once");
+                changeResearch(true, TreeResearchResultMode.DIRECT_LEARN);
+                require(data().hasBlueprint(PATH_TARGET.toString()), "restoring links preserves learned blueprints");
+                restoreResearchFixture();
+                changeResearch(false, TreeResearchResultMode.CREATE_BLUEPRINT);
+                var restricted = BlueprintItem.createBlueprint(PATH_TARGET.toString(), BlueprintProvenance.traded());
+                require(!BlueprintLearningService.learnPhysicalBlueprint(player, PATH_TARGET, restricted).successful()
+                        && !restricted.isEmpty(), "traded blueprint still requires earlier knowledge");
+                reselectTarget();
+                send(123);
+            } else if (stage == 124) {
+                var printed = player.getInventory().items.stream().filter(stack ->
+                        BlueprintItem.getBlueprintId(stack).filter(PATH_TARGET::equals).isPresent()).findFirst().orElseThrow();
+                require(data().getLearnedBlueprints().isEmpty()
+                        && player.getInventory().countItem(ModItems.SCRAP.get()) == 1920 - targetPrice,
+                        "printing consumes only the target price and grants no immediate knowledge");
+                require(BlueprintLearningService.learnPhysicalBlueprint(player, PATH_TARGET, printed).successful()
+                        && data().getLearnedBlueprints().equals(Set.of(PATH_TARGET.toString())),
+                        "printed blueprint can be learned without the skipped route");
+                restoreResearchFixture();
+                changeResearch(true, TreeResearchResultMode.DIRECT_LEARN);
+                reselectTarget();
+                send(103);
             } else if (stage == 104) {
                 require(data().getLearnedBlueprints().contains(PATH_TARGET.toString()),"network path purchase learns target");
                 require(data().getLearnedBlueprints().size()==unlocks,"path purchase learns complete quoted route");
@@ -120,6 +165,26 @@ final class FeatureVerification {
     static void acknowledge(int value) {
         try { require(value==stage && value>0,"feature client acknowledged stage "+value);stage=value+1;delay=30; }
         catch(Throwable error){fail(error);}
+    }
+    static void reselectTarget() {
+        // A completed purchase clears the selection. Each new case starts with a fresh quote.
+        var menu = (ResearchBenchMenu) player.containerMenu;
+        require(menu.handleAction(player, ResearchBenchResearchAction.SELECT, Optional.of(PATH_TARGET))
+                .orElseThrow().successful() && menu.preview().researchable(),
+                "restored fixture produces a fresh quote " + menu.preview());
+    }
+    static void changeResearch(boolean required, TreeResearchResultMode mode) {
+        var config = ModConfigs.BLUEPRINT;
+        config.requireEarlierResearch.validateAndSet(required);
+        config.treeResearchResultMode.validateAndSet(mode);
+        config.onUpdateServer(new me.fzzyhmstrs.fzzy_config.event.api.ServerUpdateContext(server, player));
+        com.gamergaming.taczweaponblueprints.settings.SettingsSynchronization.publish(config, server);
+    }
+    static void restoreResearchFixture() {
+        data().deserializeNBT(beforeResearch.copy());
+        player.getInventory().clearContent();
+        for (int i=0; i<30; i++) player.getInventory().setItem(i,new ItemStack(ModItems.SCRAP.get(),64));
+        player.containerMenu.broadcastFullState();
     }
     static void reset() {
         player.closeContainer();player.getInventory().clearContent();

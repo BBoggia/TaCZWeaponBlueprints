@@ -148,6 +148,47 @@ class BlueprintJournalBuilderTest {
     }
 
     @Test
+    void readsTheCurrentPlayersArchiveOnceForEachNonemptyJournal() {
+        class CountingPlayer extends PlayerRecipeData {
+            int reads;
+
+            @Override
+            public Map<String, Integer> getArchivedBlueprintFragments() {
+                reads++;
+                return super.getArchivedBlueprintFragments();
+            }
+        }
+
+        var first = new CountingPlayer();
+        var second = new CountingPlayer();
+        var target = id("test:first");
+        var other = id("test:second");
+        var catalog = Map.of(target, data(target.toString()), other, data(other.toString()));
+        var policies = Map.of(target, fragmentPolicy(target), other, fragmentPolicy(other));
+        var research = researchSnapshot();
+        var settings = config(JournalVisibility.FULL);
+        for (var player : List.of(first, second)) {
+            player.discoverBlueprint(target.toString());
+            player.discoverBlueprint(other.toString());
+        }
+        java.util.function.Function<PlayerRecipeData, List<Integer>> counts = player ->
+                BlueprintJournalBuilder.build(catalog, research, settings, player,
+                                null, null, null, policies).entries().stream()
+                        .map(entry -> entry.fragmentProgress().orElseThrow().archived())
+                        .toList();
+
+        assertTrue(first.replaceSupplementalProgression(Map.of(target.toString(), 3), Map.of()));
+        assertEquals(List.of(3, 0), counts.apply(first));
+        assertEquals(List.of(0, 0), counts.apply(second));
+        assertTrue(first.replaceSupplementalProgression(Map.of(other.toString(), 2), Map.of()));
+        assertEquals(List.of(0, 2), counts.apply(first));
+        assertTrue(BlueprintJournalBuilder.build(catalog, research, settings, first,
+                null, ignored -> true, null, policies).entries().isEmpty());
+        assertEquals(2, first.reads);
+        assertEquals(1, second.reads);
+    }
+
+    @Test
     void publishesCraftingAccessOnlyForFullJournalDetails() {
         ResourceLocation learnedId = id("test:learned");
         ResourceLocation previewId = id("test:preview");

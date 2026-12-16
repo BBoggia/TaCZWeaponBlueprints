@@ -42,6 +42,11 @@ public final class ServerSettingsAccess {
                 else status = transaction.apply(session.baseline(), request.plan(), true);
             } else SESSIONS.remove(player);
             SettingsSnapshot snapshot = transaction.capture(UUID.randomUUID(), allowed, profile());
+            if (allowed) {
+                var choices = SettingsProfiles.capture(ResearchProfileStatus.capture(),
+                        BlueprintResearchDataManager.INSTANCE.snapshot());
+                snapshot = SettingsReplyPacket.withChoices(snapshot, choices);
+            }
             SettingsReplyPacket packet = new SettingsReplyPacket(request.request(), status, snapshot);
             if (!packet.withinLimit()) {
                 reply(player, request.request(), committed(status) ? SettingsTransaction.Status.APPLIED_REFRESH_FAILED : SettingsTransaction.Status.TOO_LARGE, null);

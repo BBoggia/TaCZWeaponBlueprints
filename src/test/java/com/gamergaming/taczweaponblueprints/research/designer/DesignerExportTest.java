@@ -16,6 +16,28 @@ class DesignerExportTest {
     @TempDir Path game;
     final DesignerPropertiesSimulationTest fixtures=new DesignerPropertiesSimulationTest();
     ResearchDesignerExport.Prepared prepare(DesignerPropertiesSimulationTest.Fixture f)throws IOException{return ResearchDesignerExport.prepare(new ResearchDesignerSession(f.project()).checkpoint(),Optional.of(f.context().capture()));}
+    @Test void activationChecklistMatchesTheExactExportAndThePublishedFiles() throws Exception {
+        var fixture = fixtures.fixture("single");
+        var value = prepare(fixture);
+        var guide = value.guide();
+        var review = DesignerJson.parse(value.review(), DesignerArchive.MAX_ENTRY);
+        assertEquals(fixture.project().draft().profile().id(), guide.profile());
+        assertEquals(review.get("active_profile").getAsString(), guide.profile());
+        assertEquals(fixture.project().draft().tree().id(), guide.tree());
+        assertEquals(review.get("tech_tree").getAsString(), guide.tree());
+        var folder = ResearchDesignerExport.publish(game, "guide", value);
+        var instructions = Files.readString(folder.resolve("INSTALL.txt"));
+        assertEquals(value.instructions(), instructions);
+        for (var step : guide.steps()) assertTrue(instructions.contains(step.english()));
+        assertTrue(instructions.contains("/gg research status " + guide.profile()));
+        assertTrue(instructions.contains("datapack.zip"));
+        assertTrue(instructions.contains("editable-project.zip"));
+        assertTrue(instructions.contains("Datapacks and compatibility"));
+        assertTrue(instructions.contains("worlds sharing"));
+        assertTrue(instructions.contains("Analyzer odds"));
+        assertTrue(instructions.contains("previous profile ID"));
+        assertFalse(Files.exists(game.resolve("saves")));
+    }
     @Test void repeatExportIsByteIdenticalAndContainsOnlyOwnedDefinitions()throws Exception{
         var f=fixtures.fixture("inclusive_or");var a=prepare(f);var b=prepare(f);assertArrayEquals(a.datapack(),b.datapack());
         var files=DesignerArchive.read(a.datapack());assertTrue(files.keySet().stream().allMatch(k->k.equals("pack.mcmeta")||k.startsWith("data/"+f.project().namespace()+"/taczweaponblueprints/")));assertFalse(files.containsKey("project.json"));
@@ -107,4 +129,29 @@ class DesignerExportTest {
         var f=fixtures.fixture("single");var session=new ResearchDesignerSession(f.project());session.pending("Incomplete cost",new ResearchDesignerSession.InputKey(f.project().draft().nodes().get(0).id(),"/cost"),"-");assertThrows(IllegalArgumentException.class,()->ResearchDesignerExport.prepare(session.checkpoint(),Optional.of(f.context().capture())));
     }
 
+
+    @Test void profileChecksFitChatAndTheExportKeepsTheCompleteId() throws Exception {
+        var fixture = fixtures.fixture("single");
+        for (int length : List.of(236, 237, 256)) {
+            String namespace = fixture.project().namespace() + ":";
+            String id = namespace + "a".repeat(length - namespace.length());
+            var json = fixture.project().json();
+            json.getAsJsonObject("draft").getAsJsonObject("profile").addProperty("id", id);
+            var project = ResearchDesignerProject.fromJson(json);
+            var value = ResearchDesignerExport.prepare(new ResearchDesignerSession(project).checkpoint(),
+                    Optional.of(fixture.context().capture()));
+            var guide = value.guide();
+            String exact = "/gg research status " + id;
+            assertEquals(id, guide.profile());
+            assertEquals(length == 236 ? exact : "/gg research profiles", guide.checkCommand());
+            assertTrue(guide.checkCommand().length() <= 256);
+            var folder = ResearchDesignerExport.publish(game, "boundary" + length, value);
+            String instructions = Files.readString(folder.resolve("INSTALL.txt"));
+            assertTrue(instructions.contains("\n" + id + "\n"));
+            assertEquals(length == 236, instructions.contains(exact));
+            assertTrue(guide.steps().get(3).english().contains(guide.checkCommand()));
+            assertTrue(guide.steps().get(6).english().contains("/gg research status"));
+            for (var step : guide.steps()) assertTrue(instructions.contains(step.english()));
+        }
+    }
 }

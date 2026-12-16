@@ -9,6 +9,18 @@ import com.gamergaming.taczweaponblueprints.progression.analyzer.AnalysisFragmen
 
 public interface IPlayerRecipeData {
     Set<String> getLearnedRecipes();
+
+    /** Only unresolved legacy imports may create knowledge from a recipe ID. */
+    default Set<String> pendingLegacyRecipes() {
+        return getLearnedBlueprints().isEmpty() ? getLearnedRecipes() : Set.of();
+    }
+
+    default void finishLegacyMigration(String recipeId) { }
+
+    default void restoreRecipes(Collection<String> recipes, Set<String> pending) {
+        replaceRecipes(recipes);
+    }
+
     Set<String> getLearnedBlueprints();
     Set<String> getDiscoveredBlueprints();
     int getResearchPoints();

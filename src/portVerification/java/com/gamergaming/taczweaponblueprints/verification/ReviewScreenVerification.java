@@ -16,14 +16,14 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-/** Real rendered screens; no production instrumentation or project publication. */
+/** Real rendered screens and local exports in the isolated verification installation. */
 @EventBusSubscriber(modid="wrb_core_verification",value=Dist.CLIENT)
 public final class ReviewScreenVerification {
     private static final String[] NAMES = {"journal", "chooser", "build", "editing", "properties", "export", "import"};
     private static final List<String> checks = new ArrayList<>();
     private static int phase=-1, ticks, frames, backgrounds;
     private static String failure;
-    private static boolean done;
+    private static boolean done, exported;
     private static Screen active;
     private static ResearchDesignerWorkspaceScreen workspace;
     private static boolean enabled(){return Boolean.getBoolean("wrb.verifyReviewFixes") && !done;}
@@ -54,9 +54,46 @@ public final class ReviewScreenVerification {
                 var prepared=editor.getClass().getDeclaredField("prepared");prepared.setAccessible(true);
                 if(prepared.get(editor)==null)throw new IllegalStateException("Export screen failed to prepare captured project");
                 var lines=editor.getClass().getDeclaredField("lines");lines.setAccessible(true);
-                if(!((List<?>)lines.get(editor)).contains("Minecraft 1.21.1 • datapack format 48"))
-                    throw new IllegalStateException("Export screen shows incorrect target version");
-                checks.add("export screen prepares captured server project and displays 1.21.1 format 48");
+                var detail = (Screen)editor;
+                if (!exported) {
+                    if(!((List<?>)lines.get(editor)).contains("Minecraft 1.21.1 • datapack format 48"))
+                        throw new IllegalStateException("Export screen shows incorrect target version");
+                    checks.add("export screen prepares captured server project and displays 1.21.1 format 48");
+                    detail.children().stream().filter(net.minecraft.client.gui.components.EditBox.class::isInstance)
+                            .map(net.minecraft.client.gui.components.EditBox.class::cast).findFirst().orElseThrow()
+                            .setValue("verification-" + UUID.randomUUID());
+                    detail.children().stream().filter(net.minecraft.client.gui.components.Button.class::isInstance)
+                            .map(net.minecraft.client.gui.components.Button.class::cast)
+                            .filter(w -> w.getMessage().getString().equals("Export files")).findFirst().orElseThrow().onPress();
+                    exported = true;
+                    ticks = 0;
+                    return;
+                }
+                var value = (com.gamergaming.taczweaponblueprints.research.designer.io.ResearchDesignerExport.Prepared)prepared.get(editor);
+                var guide = value.guide();
+                var widgets = detail.children().stream().filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
+                        .map(net.minecraft.client.gui.components.AbstractWidget.class::cast).toList();
+                if (!((List<?>)lines.get(editor)).containsAll(guide.steps().stream().map(s -> s.english()).toList())
+                        || widgets.stream().noneMatch(w -> w.getMessage().getString().equals(guide.profile()))
+                        || widgets.stream().noneMatch(w -> w.active && w.getMessage().getString().equals("Copy profile ID"))
+                        || widgets.stream().noneMatch(w -> w.active && w.getMessage().getString().equals("Copy status command")))
+                    throw new IllegalStateException("Export lost its checklist, profile or copy action");
+                checks.add("completed export keeps the exact profile, copy actions and installation steps");
+                detail.resize(mc, 320, 240);
+                int pages = 0;
+                do {
+                    var compact = detail.children().stream().filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
+                            .map(net.minecraft.client.gui.components.AbstractWidget.class::cast).toList();
+                    if (++pages > 32 || compact.stream().anyMatch(w -> w.getX() < 0 || w.getY() < 0
+                            || w.getX()+w.getWidth()>320 || w.getY()+w.getHeight()>240)
+                            || compact.stream().noneMatch(w -> w.getMessage().getString().equals(guide.profile())))
+                        throw new IllegalStateException("Bad compact export page");
+                    var next = compact.stream().filter(w -> w.active && w.getMessage().getString().equals("Next")).findFirst();
+                    if (next.isEmpty()) break;
+                    ((net.minecraft.client.gui.components.Button)next.get()).onPress();
+                } while (true);
+                if (pages < 2) throw new IllegalStateException("Missing compact checklist pages");
+                checks.add("compact export keeps the profile visible on all checklist pages");
             }
             if(phase==6){
                 var lines=active.getClass().getDeclaredField("lines");lines.setAccessible(true);

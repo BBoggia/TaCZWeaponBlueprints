@@ -14,7 +14,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 /**
  * Immutable, server-authored reverse-engineering policy for one blueprint.
  * An absent input-count override means one gun/attachment or the canonical
- * recipe output count for ammunition.
+ * recipe output count for ammunition, capped at one stack of that ammo type.
  */
 public record BlueprintReverseEngineeringPolicy(
         boolean enabled,

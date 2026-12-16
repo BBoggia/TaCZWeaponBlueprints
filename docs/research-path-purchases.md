@@ -1,14 +1,39 @@
 # Research Path Purchases
 
-The packaged `DIRECT_LEARN` Research Tree can purchase a selected higher node
-together with the unlearned prerequisite closure required to reach it. The
-client only presents the server's bounded preview. When Research is pressed,
-the server first repairs legacy knowledge, prepares one fresh authoritative
-attempt, validates its fingerprint, and commits that same prepared route.
+By default, players can select a blueprint in the Tech Tree and learn it
+along with the earlier blueprints it requires (`DIRECT_LEARN`). The server
+calculates the preview. When a player confirms, the server repairs legacy
+knowledge, calculates the route again and checks that it matches the quote
+before charging the player.
 
 Numeric costs use physical Scrap by default or optional banked RP. The
 [currency guide](research-currency-configuration.md) defines cost channels and
-inventory scope; this document defines route selection and purchase authority.
+inventory scope. This guide covers how the server selects and checks a route.
+
+## Require earlier research
+
+**World & Server Settings → Quick Setup → Require earlier research**
+(`requireEarlierResearch`) is a shared server setting. It defaults to on,
+including for existing worlds. The route rules below describe that default.
+
+Turn it off to let players research a visible, eligible blueprint on its own
+at the Research Bench or through Portable Research. The server checks that
+blueprint's discovery, tier, milestones, exclusions, price and materials.
+Players pay only its cost. With direct learning they learn only that recipe.
+No skipped blueprint grants an unlock or a reward. Crafting rules still apply.
+
+**Pack authors** should put a mandatory milestone on every blueprint it must
+protect. A milestone on an earlier blueprint alone will be skipped. The server
+still validates the original Tech Tree and uses it to assign tiers and prices.
+Players see the same branches and tiers without requirement lines or path
+totals. The Research Designer keeps the links for editing and uses the
+captured setting for simulation. Older captures assume the setting is on.
+
+Changing the setting invalidates pending quotes. Review the new price before
+confirming again. Turning the setting back on restores the original routes.
+Players keep what they learned, but a later purchase can require missing
+earlier blueprints to complete a path. It never charges twice for a learned
+blueprint.
 
 ## Route semantics
 
@@ -108,6 +133,9 @@ approximate route or weaken any prerequisite.
 The action becomes `Unlock N` when more than one blueprint will be
 learned. Selecting and previewing never mutates progression.
 
-`CREATE_BLUEPRINT` remains a single-node compatibility mode. It cannot promise
-a multi-node permanent unlock while producing only one physical blueprint, so
-unmet prerequisites retain their original rejection in that mode.
+`CREATE_BLUEPRINT` produces one physical blueprint. With **Require earlier
+research** on, players must meet its prerequisites before printing. With it
+off, a player can print the selected blueprint alone when the resulting item
+allows learning without earlier research. The recipe stays locked until the
+player learns the item. Separate learning restrictions on traded, analyzed,
+reconstructed or looted blueprints still apply.

@@ -1,0 +1,25 @@
+{
+  "type": "tacz:gun_smith_table_crafting",
+  "materials": [
+    {
+      "item": {
+        "item": "minecraft:cobblestone"
+      },
+      "count": 2
+    },
+    {
+      "item": {
+        "item": "minecraft:cobblestone"
+      },
+      "count": 2
+    }
+  ],
+  "result": {
+    "type": "custom",
+    "item": {
+      "id": "minecraft:leather_helmet",
+      "count": 1
+    },
+    "group": "tacz:pistol"
+  }
+}

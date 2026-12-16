@@ -27,8 +27,8 @@ public final class DesignerCaptureComparison {
         var originalCrafting = context.crafting(context.source()); var customCrafting = context.crafting(candidate.snapshot());
         var originalAnalyzer = new BlueprintAnalyzerPolicyResolver.Context(context.source(), context.catalog(), 1, 1, originalProgression, DesignerCapturedSettings.features(context.capture()).stations());
         var customAnalyzer = new BlueprintAnalyzerPolicyResolver.Context(candidate.snapshot(), context.catalog(), 1, 1, customProgression, DesignerCapturedSettings.features(context.capture()).stations());
-        var sourceConfig = DesignerCapturedSettings.progression(context.capture(), context.profile());
-        var customConfig = DesignerCapturedSettings.progression(context.capture(), candidate.profile());
+        var sourceConfig = DesignerCapturedSettings.progression(context.capture(), context.profile()).withEarlierResearch(true);
+        var customConfig = DesignerCapturedSettings.progression(context.capture(), candidate.profile()).withEarlierResearch(true);
         for (var id : context.catalog().keySet()) {
             compare(changes, "progression", id.toString(), "all", originalProgression.policy(context.profile(), id), customProgression.policy(candidate.profile(), id),
                     Set.of("profileId", "tierSource", "selectedProgressionRuleId", "ruleSpecificity", "automaticScore", "automaticPercentileBasisPoints", "reviewRequired"));

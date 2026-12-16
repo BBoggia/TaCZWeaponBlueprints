@@ -14,6 +14,8 @@ import com.gamergaming.taczweaponblueprints.item.BlueprintData;
 import com.gamergaming.taczweaponblueprints.item.BlueprintKind;
 import com.gamergaming.taczweaponblueprints.progression.BlueprintProgressionConfigSnapshot;
 import com.gamergaming.taczweaponblueprints.progression.ResearchProgressionConnectivity;
+import com.gamergaming.taczweaponblueprints.progression.ResearchPathAuthority;
+import com.gamergaming.taczweaponblueprints.resource.research.ResearchAuthorityResolver;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchPolicy;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchPolicyResolver;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchProfile;
@@ -118,6 +120,21 @@ public final class ResearchTreeBuilder {
             AutomaticWeaponPlacementCandidateSnapshot automaticCandidates,
             AutomaticWeaponPrerequisitePlan automaticPrerequisites,
             com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionPolicySnapshot tiers) {
+        return buildPlayerPublication(catalog, researchSnapshot, config, playerData,
+                blockedPredicate, progressionExemptPredicate, automaticCandidates, automaticPrerequisites, tiers, null);
+    }
+
+    public static ResearchTreePublication buildPlayerPublication(
+            Map<ResourceLocation, BlueprintData> catalog,
+            BlueprintResearchSnapshot researchSnapshot,
+            BlueprintProgressionConfigSnapshot config,
+            IPlayerRecipeData playerData,
+            Predicate<String> blockedPredicate,
+            Predicate<ResourceLocation> progressionExemptPredicate,
+            AutomaticWeaponPlacementCandidateSnapshot automaticCandidates,
+            AutomaticWeaponPrerequisitePlan automaticPrerequisites,
+            com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionPolicySnapshot tiers,
+            ResearchPathAuthority sharedAuthority) {
         if (catalog == null || researchSnapshot == null || config == null || playerData == null) {
             return ResearchTreePublication.EMPTY;
         }
@@ -151,6 +168,13 @@ public final class ResearchTreeBuilder {
                         config.activeProfileId(),
                         blocked,
                         exempt);
+        ResearchPathAuthority authority = sharedAuthority;
+        if (authority == null) {
+            authority = config.requireEarlierResearch() ? ResearchPathAuthority.authored()
+                    : ResearchAuthorityResolver.resolve(researchSnapshot, config.activeProfileId(), catalog,
+                            entryPointReplacements, exempt, automaticCandidates, automaticPrerequisites)
+                            .forPurchases(config);
+        }
         List<Map.Entry<ResourceLocation, BlueprintData>> sortedCatalog = new ArrayList<>(catalog.entrySet());
         sortedCatalog.sort(Map.Entry.comparingByKey(Comparator.comparing(ResourceLocation::toString)));
 
@@ -274,6 +298,8 @@ public final class ResearchTreeBuilder {
                                     && connectivity.groupSatisfied(group)));
                 }
             }
+            // Derive ranks from the complete topology, but calculate readiness for this purchase.
+            policy = authority.purchasePolicy(policy);
             Availability availability = !visibility.revealsResearchSummary()
                     ? Availability.REDACTED
                     : visibility.revealsExactPolicy()
@@ -338,6 +364,7 @@ public final class ResearchTreeBuilder {
                     exception);
             techTree = ResearchTechTreePresentation.EMPTY;
         }
+        if (authority.targetOnly()) graph = graph.withoutRequirements();
         return new ResearchTreePublication(graph, presentation, techTree)
                 .withDomainAvailability(researchSnapshot, config, config.activeProfileId());
     }

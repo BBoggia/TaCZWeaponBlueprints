@@ -31,7 +31,9 @@ public final class ClientConnectionEvents {
 
     @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void onRecipesUpdated(net.neoforged.neoforge.client.event.RecipesUpdatedEvent event) {
-        ClientBlueprintCatalog.refreshOpenGunSmithScreen();
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof IBlueprintRecipeScreen screen) {
+            screen.taczweaponblueprints$recipesReloaded();
+        }
     }
 
     @SubscribeEvent

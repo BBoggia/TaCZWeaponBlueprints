@@ -41,7 +41,7 @@ public enum SettingsCondition {
             case "singleAnalyzerDataTier" -> SINGLE_ANALYZER;
             case "enableDiscoveryTracking", "enableJournal", "enableResearch", "enableResearchPointAwards", "progressionPreset", "fragmentPreset", "duplicateBlueprintPolicy", "foundWeaponRecoveryMode", "activeResearchProfile" -> BLUEPRINTS;
             case "maximumUndiscoveredVisibility", "blueprintSpawnChance", "minBlueprints", "maxBlueprints" -> DISCOVERY;
-            case "researchCostMode", "researchCostPercent", "tierTwoResearchCostPercent", "tierThreeResearchCostPercent", "treeResearchResultMode", "creativeBypassesResearchCost" -> RESEARCH;
+            case "requireEarlierResearch", "researchCostMode", "researchCostPercent", "tierTwoResearchCostPercent", "tierThreeResearchCostPercent", "treeResearchResultMode", "creativeBypassesResearchCost" -> RESEARCH;
             case "researchCurrencyItem", "enableScrapLoot" -> PHYSICAL_CURRENCY;
             case "scrapLootBudget", "scrapLootPercent" -> CURRENCY_LOOT;
             case "researchPointCap" -> BANKED;

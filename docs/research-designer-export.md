@@ -45,20 +45,54 @@ archive paths into arbitrary locations or overwrites an existing project.
 
 ## Activate the datapack on a server
 
-A successful export does not mean a server has activated it.
+Enabling a ZIP loads its definitions. The **Active Research Profile** setting
+chooses the Tech Tree. These steps work for a single-player world or a server.
+The commands require operator level 2 or the server console.
 
-1. Back up the destination world. Install matching versions of [TaCZ] Weapon
-   Research & Blueprints, Timeless and Classics Zero (TaCZ), and the dependencies
-   listed in the review.
-2. Copy `datapack.zip` to the world's `datapacks` folder. Enable it and check
-   `/datapack list enabled`.
-3. Resolve conflicting resource IDs and pack priority. Remove superseded copies
-   of the same project. A higher-priority pack can replace its definitions.
-4. Set `activeResearchProfile` to the exact profile shown in the review and match the
-   required settings. Review changed presets, exemptions, tags, and dependencies.
-5. Reload datapacks, inspect server logs, and check the Research Bench in a test
-   world. Invalid or conflicting research data can leave the last valid
-   publication active; the absence of a crash does not prove activation.
+1. Back up the world. Check the dependencies in `export-review.json`.
+   On the completed export screen, select **Copy profile ID**. The same ID and
+   expected tree appear in `INSTALL.txt`.
+2. Copy only `datapack.zip` into the world's `datapacks` folder. Enable the pack
+   and run `/reload` or reopen the world. Verify `/datapack list enabled`.
+3. Use **Copy status command** and run it in chat. For example, run
+   `/gg research status mypack:profile` for a project with that ID. Check
+   the profile and tree sources. Save the current setting for rollback.
+   If the command would exceed the chat limit, use **Copy list command**.
+   Run `/gg research profiles` to browse loaded IDs. Click an ID to copy it.
+4. Review the impact. The profile can change Blueprint Analyzer odds, crafting
+   rules and fragment behavior. It applies to all players and all worlds sharing
+   this installation's server configuration. Install the required pack in each
+   affected world.
+5. Open **World & Server Settings → Advanced Settings → Datapacks and
+   compatibility → Active Research Profile** while connected. Choose a loaded
+   entry or paste the ID. Select **Queue**, then **Apply**. To cancel a queued
+   change, use **Discard**.
+6. Run `/gg research status`. Confirm the setting matches the export, the
+   profile is loaded and the server is serving the expected tree. Check a
+   distinctive branch at the Research Bench. Player progress and visibility
+   rules can affect which nodes each player sees.
+
+The NeoForge picker reads the server's list when you open or refresh settings.
+The title comes from the linked tree. Always compare the full ID. The list can
+be shorter than the command output on large servers. You can still paste an
+exact ID, including one for a future pack. Applying a missing ID can leave the
+Tech Tree empty. Refresh settings after changing packs or when another operator
+applies an edit. Review pending changes before keeping them.
+
+### If the tree looks wrong
+
+- **Loaded but unchanged.** Compare the ID you checked with the configured ID.
+  The profile and tree can come from different packs. A higher-priority pack
+  can replace either definition, or individual rules and entries. Resolve
+  duplicate IDs and reload. An unknown source does not confirm which ZIP won.
+- **Reload failed.** Fix the first error in the server log, reload and check
+  again. The command distinguishes retained definitions from incomplete
+  recovery. A loaded profile can still belong to the previous successful load.
+- **No tree.** Verify dependencies, the exact ID, the Blueprint Journal,
+  category settings and the profile's research rules.
+- **Switch back.** Restore the previous ID and save. The command remembers
+  the last change during the current server session. After a restart use your
+  recorded ID. The bundled default is `taczweaponblueprints:duplicate_recovery`.
 
 External progression gates, inventory delivery, and survival resource supply are
 not proven by detached export validation. Test them on the destination server.

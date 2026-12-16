@@ -23,6 +23,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -56,7 +57,9 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
     private final Inventory inventory;
     private final ResearchTreeNodeArt art = new ResearchTreeNodeArt();
     private final Map<ResourceLocation, String> names = new HashMap<>();
-    private final List<UiButton> domainButtons = new ArrayList<>();
+    private final Map<Domain, UiButton> domainButtons = new java.util.EnumMap<>(Domain.class);
+    private int domainsRight;
+    private Component gateTooltip;
     private TechTreeSheetLayout layout = TechTreeSheetLayout.EMPTY;
     private ResearchTreeGraph graph = ResearchTreeGraph.EMPTY;
     private List<ResearchTechTreePresentation.DomainView> domains = List.of();
@@ -64,6 +67,9 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
     private List<Object> inspectorContentKey = List.of();
     private long builtGeneration = Long.MIN_VALUE;
     private Domain domain = Domain.WEAPONS;
+    private List<TechTreeCategory> categories = List.of();
+    private record CategoryHelp(Button button, Tooltip tooltip, Component text) {}
+    private CategoryHelp categoryHelp;
     private final ResearchSheetSelection selection = new ResearchSheetSelection();
     private UiButton researchButton;
     private UiButton nextButton;
@@ -115,10 +121,8 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         imageWidth = width;
         imageHeight = height;
         super.init();
-        boolean inspector = width >= 300;
         sheetX = 0;
         sheetY = BAR_HEIGHT;
-        sheetWidth = width - (inspector ? INSPECTOR_WIDTH : 0);
         sheetHeight = height - BAR_HEIGHT - GUIDE_HEIGHT;
         cancelHold(false);
         selection.restore(menu.selectedBlueprint());
@@ -135,6 +139,12 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         boolean inspectorFocused = inspectorBody != null && inspectorBody.isFocused();
         boolean typing = searchBox != null && searchBox.isFocused();
         int cursor = typing ? searchBox.getCursorPosition() : 0;
+        Domain focusedTab = null;
+        for (var entry : domainButtons.entrySet()) {
+            if (entry.getValue() == getFocused()) focusedTab = entry.getKey();
+        }
+        closeCategoryHelp();
+        setFocused(null);
         clearWidgets();
         domainButtons.clear();
         int close = width - 20;
@@ -176,9 +186,8 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
 
         Component grouping = Component.translatable(SHEET + (arrangement == TechTreeSheetLayout.Arrangement.BRANCHES
                 ? "lanes.branches" : "lanes.families"));
-        int domainWidth = domains.stream()
-                .mapToInt(view -> font.width(title(view.translationKey(), view.title())) + 14).sum();
-        var toolbar = TechTreeToolbar.fit(close - 56, font.width(grouping) + 12, domainWidth, domains.size());
+        int domainWidth = categories.stream().mapToInt(tab -> font.width(categoryLabel(tab, false)) + 14).sum();
+        var toolbar = TechTreeToolbar.fit(close - 56, font.width(grouping) + 12, domainWidth, categories.size());
         int groupingWidth = toolbar.groupingWidth();
         barRight = close - 56 - groupingWidth;
         UiButton groupingButton = addRenderableWidget(UiButton.secondary(barRight, 4, groupingWidth, 16,
@@ -199,19 +208,18 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         showTag = !menu.portable() && room >= font.width(tierLabel()) + 14;
         showTitle = room >= font.width(title) + 8 + (showTag ? font.width(tierLabel()) + 14 : 0);
         int x = 8 + (showTitle ? font.width(title) + 8 : 0) + (showTag ? font.width(tierLabel()) + 14 : 0);
-        for (var view : domains) {
-            Component fullLabel = title(view.translationKey(), view.title());
-            Component label = toolbar.compactDomains()
-                    ? Component.translatable(TREE + "domain." + view.domain().name().toLowerCase(Locale.ROOT) + ".short")
-                    : fullLabel;
+        for (var tab : categories) {
+            Component label = categoryLabel(tab, toolbar.compactDomains());
             int buttonWidth = toolbar.compactDomains()
                     ? Math.min(font.width(label) + 12, toolbar.maxDomainWidth()) : font.width(label) + 12;
-            UiButton button = UiButton.secondary(x, 4, buttonWidth, 16, label, ignored -> showDomain(view.domain()));
-            if (toolbar.compactDomains()) button.setTooltip(Tooltip.create(fullLabel));
-            button.setSelected(view.domain() == domain);
-            domainButtons.add(addRenderableWidget(button));
+            Domain target = tab.domain();
+            UiButton button = UiButton.secondary(x, 4, buttonWidth, 16, label, source -> activateCategory(target));
+            button.setTooltip(Tooltip.create(categorySummary(tab)));
+            button.setSelected(tab.browsable() && tab.domain() == domain);
+            domainButtons.put(target, addRenderableWidget(button));
             x += buttonWidth + 2;
         }
+        domainsRight = domainButtons.isEmpty() ? 0 : x + 6;
         researchButton = addRenderableWidget(UiButton.primary(width - INSPECTOR_WIDTH + 10, height - 30,
                 INSPECTOR_WIDTH - 20, 20, Component.empty(), ignored -> {
                     // With hold-to-confirm on, only a completed hold researches; a plain press does nothing.
@@ -239,7 +247,99 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
             setFocused(searchBox);
             searchBox.setCursorPosition(Math.min(cursor, searchBox.getValue().length()));
             searchBox.setHighlightPos(searchBox.getCursorPosition());
+        } else if (focusedTab != null) {
+            setFocused(domainButtons.get(focusedTab));
         }
+    }
+
+    private Component categoryName(Domain target) {
+        return domains.stream().filter(view -> view.domain() == target).findFirst()
+                .map(view -> title(view.translationKey(), view.title()))
+                .orElseGet(() -> Component.translatable(SHEET + "domain." + target.name().toLowerCase(Locale.ROOT)));
+    }
+
+    private Component categoryLabel(TechTreeCategory tab, boolean compact) {
+        Component name = compact
+                ? Component.translatable(TREE + "domain." + tab.domain().name().toLowerCase(Locale.ROOT) + ".short")
+                : categoryName(tab.domain());
+        return tab.browsable() ? name : Component.translatable(SHEET + "category.help", name);
+    }
+
+    private Component categorySummary(TechTreeCategory tab) {
+        Component name = categoryName(tab.domain());
+        return switch (tab.state()) {
+            case LOADING -> Component.translatable(SHEET + "category.loading", name);
+            case VISIBLE -> Component.translatable(TREE + (domain == tab.domain()
+                    ? "domain.selected" : "domain.available"), name);
+            case EMPTY -> Component.translatable(TREE + "domain.tooltip.unavailable", name);
+            case ALL_DISABLED -> Component.translatable(SHEET + "category.off", name);
+            case SERVER_DISABLED -> Component.translatable(TREE + "domain.tooltip.server_disabled", name);
+            case PROFILE_DISABLED -> Component.translatable(TREE + "domain.tooltip.profile_disabled", name);
+            case PROFILE_UNAVAILABLE -> Component.translatable(TREE + "domain.tooltip.profile_unavailable", name);
+        };
+    }
+
+    private Component categoryAdvice(TechTreeCategory tab) {
+        boolean operator = minecraft.player != null && minecraft.player.hasPermissions(2);
+        String key = switch (tab.state()) {
+            case LOADING -> "wait";
+            case EMPTY -> "empty";
+            case PROFILE_UNAVAILABLE -> operator ? "profile" : "ask_profile";
+            case ALL_DISABLED -> operator ? "settings" : "ask_settings";
+            case SERVER_DISABLED, PROFILE_DISABLED -> tab.domain() == Domain.WEAPONS
+                    ? (operator ? "profile" : "ask_profile") : (operator ? "enable" : "ask");
+            case VISIBLE -> "empty";
+        };
+        if (!key.equals("enable") && !key.equals("ask")) return Component.translatable(SHEET + "category." + key);
+        Component setting = Component.translatable("config.taczweaponblueprints.blueprint."
+                + (tab.domain() == Domain.AMMO ? "ammoResearch" : "attachmentResearch"));
+        return Component.translatable(SHEET + "category." + key, setting);
+    }
+
+    private void activateCategory(Domain target) {
+        if (ClientResearchState.publication().generation() != builtGeneration) {
+            rebuild(false);
+            buildWidgets();
+        }
+        var source = domainButtons.get(target);
+        if (source == null) return;
+        var tab = categories.stream().filter(item -> item.domain() == target).findFirst().orElseThrow();
+        closeCategoryHelp();
+        if (tab.browsable()) {
+            showDomain(tab.domain());
+            return;
+        }
+        cancelHold(false);
+        categoryHelp = new CategoryHelp(source, source.getTooltip(),
+                categorySummary(tab).copy().append("\n").append(categoryAdvice(tab)));
+        source.setTooltip(null);
+        triggerImmediateNarration(true);
+    }
+
+    private void closeCategoryHelp() {
+        if (categoryHelp != null) categoryHelp.button().setTooltip(categoryHelp.tooltip());
+        categoryHelp = null;
+    }
+
+    private void renderCategoryHelp(GuiGraphics graphics) {
+        int w = Math.min(248, width - 12);
+        int x = Math.min(categoryHelp.button().getX(), width - w - 6);
+        var lines = font.split(categoryHelp.text(), w - 16);
+        var close = font.split(Component.translatable(SHEET + "category.dismiss"), w - 16);
+        int step = font.lineHeight + 1;
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 350);
+        UiDraw.raisedPanel(graphics, x, BAR_HEIGHT, w, 20 + (lines.size() + close.size()) * step);
+        int y = BAR_HEIGHT + 8;
+        for (var line : lines) {
+            graphics.drawString(font, line, x + 8, y, UiTheme.TEXT, false);
+            y += step;
+        }
+        for (var line : close) {
+            graphics.drawString(font, line, x + 8, y + 4, UiTheme.MANILA, false);
+            y += step;
+        }
+        graphics.pose().popPose();
     }
 
     // ---- hold to confirm ----
@@ -309,11 +409,12 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         guideEntries = entries;
         advice = TechTreeGuidance.advise(entries);
         if (nextButton != null) {
-            nextButton.visible = advice.target().isPresent();
+            nextButton.visible = !researchOff() && advice.target().isPresent();
         }
     }
 
     private void jumpToNextReady() {
+        if (researchOff()) return;
         TechTreeGuidance.next(guideEntries, selection.selected()).ifPresent(id -> {
             setFocused(null);
             select(id);
@@ -323,6 +424,7 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
     }
 
     private Component adviceText() {
+        if (researchOff()) return Component.translatable(SHEET + "category.browse");
         String targetName = advice.target().flatMap(graph::node).map(this::name).orElse("");
         return switch (advice.kind()) {
             case START -> advice.cost() < 0 ? Component.translatable(SHEET + "guide.start_check", targetName)
@@ -343,7 +445,12 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         };
     }
 
+    private boolean researchOff() {
+        return !categories.isEmpty() && categories.get(0).state() == TechTreeCategory.State.ALL_DISABLED;
+    }
+
     private boolean adviceIsActionable() {
+        if (researchOff()) return false;
         return advice.kind() == TechTreeGuidance.Kind.START || advice.kind() == TechTreeGuidance.Kind.READY;
     }
 
@@ -376,17 +483,31 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         "ready", "open", "learned", "locked", "required", "either", "cross", "gate"
     };
 
+    private static final String[] INDEPENDENT_ROWS = { "ready", "open", "learned", "gate" };
+
+    private static boolean earlierResearchRequired() {
+        return com.gamergaming.taczweaponblueprints.init.ModConfigs.BLUEPRINT
+                .progressionSnapshot().requireEarlierResearch();
+    }
+
+    private static Component optionalResearchHint() {
+        return Component.translatable("gui.taczweaponblueprints.research.earlier_optional");
+    }
+
     private void renderLegend(GuiGraphics graphics) {
+        boolean required = earlierResearchRequired();
+        String[] rows = required ? LEGEND_ROWS : INDEPENDENT_ROWS;
+        Component heading = required ? Component.translatable(SHEET + "legend.title") : optionalResearchHint();
         int rowHeight = 13;
-        int textWidth = font.width(Component.translatable(SHEET + "legend.title"));
-        for (String row : LEGEND_ROWS) {
+        int textWidth = font.width(heading);
+        for (String row : rows) {
             textWidth = Math.max(textWidth, 24 + font.width(Component.translatable(SHEET + "legend." + row)));
         }
         legendWidth = Math.min(sheetWidth - 8, Math.max(150, textWidth + 16));
         int inner = legendWidth - 16;
         List<FormattedCharSequence> keys = font.split(Component.translatable(SHEET + "legend.keys"), inner);
         List<FormattedCharSequence> close = font.split(Component.translatable(SHEET + "legend.close"), inner);
-        legendHeight = 8 + font.lineHeight + 5 + LEGEND_ROWS.length * rowHeight + 6
+        legendHeight = 8 + font.lineHeight + 5 + rows.length * rowHeight + 6
                 + (keys.size() + close.size()) * (font.lineHeight + 1) + 9;
         legendX = sheetX + sheetWidth - legendWidth - 4;
         legendY = sheetY + TechTreeSheetLayout.HEADER_HEIGHT + 4;
@@ -395,9 +516,9 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         UiDraw.raisedPanel(graphics, legendX, legendY, legendWidth, legendHeight);
         int left = legendX + 8;
         int line = legendY + 8;
-        graphics.drawString(font, Component.translatable(SHEET + "legend.title"), left, line, UiTheme.MANILA, false);
+        graphics.drawString(font, clip(heading.getString(), inner), left, line, UiTheme.MANILA, false);
         line += font.lineHeight + 5;
-        for (String row : LEGEND_ROWS) {
+        for (String row : rows) {
             // Each sample sits on a scrap of sheet so it looks the way it does on the tree.
             graphics.fill(left, line - 1, left + 20, line + 11, UiTheme.SHEET);
             int midY = line + 5;
@@ -445,12 +566,15 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
     /** Reads the current published tree. The view only moves when the domain or the selection asks it to. */
     private void rebuild(boolean recenter) {
         var publication = ClientResearchState.publication();
+        if (builtGeneration != publication.generation()) cancelHold(false);
         builtGeneration = publication.generation();
         graph = publication.graph();
         domains = publication.techTree().domains();
         domainIndex.clear();
         domains.forEach(view -> view.lanes().forEach(lane -> lane.members().forEach(member ->
                 domainIndex.put(member.nodeId(), view.domain()))));
+        categories = TechTreeCategory.tabs(builtGeneration, java.util.Set.copyOf(domainIndex.values()),
+                publication.domainAvailability());
         names.clear();
         if (recenter && selection.selected().isPresent()) {
             for (var view : domains) {
@@ -467,9 +591,11 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         layout = view.map(value -> TechTreeSheetLayout.build(value, publication.techTree().bands(), graph,
                 arrangement)).orElse(TechTreeSheetLayout.EMPTY);
         if (selection.selected().filter(id -> layout.tile(id).isEmpty()).isPresent()
-                && !domains.isEmpty()) {
+                && builtGeneration != Long.MIN_VALUE) {
             clearDomainSelection();
         }
+        // An empty tree has nothing to inspect. Reclaim the whole sheet for the explanation.
+        sheetWidth = width >= 300 && !layout.tiles().isEmpty() ? width - INSPECTOR_WIDTH : width;
         rowsAreBenchTiers = layout.tiers().stream().anyMatch(tier -> tier.benchTier() != TechTreeSheetLayout.BAND_ROW);
         // Only this domain's blueprints: weapon art lookups would fail for ammo and attachments.
         art.prepare(domain, graph.inducedSubgraph(layout.tiles().stream()
@@ -709,8 +835,17 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        gateTooltip = null;
         super.render(graphics, mouseX, mouseY, partialTick);
         updateHold(graphics, mouseX, mouseY);
+        if (categoryHelp != null) {
+            renderCategoryHelp(graphics);
+            return;
+        }
+        if (!dragging && gateTooltip != null && !overLegend(mouseX, mouseY)) {
+            graphics.renderTooltip(font, gateTooltip, mouseX, mouseY);
+            return;
+        }
         if (!dragging) {
             tileUnder(mouseX, mouseY).filter(tile -> !overLegend(mouseX, mouseY))
                     .flatMap(tile -> graph.node(tile.nodeId())).ifPresent(node -> {
@@ -748,9 +883,15 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
     private void renderSheet(GuiGraphics graphics, int mouseX, int mouseY) {
         UiSheet.paper(graphics, sheetX, sheetY, sheetWidth, sheetHeight, overview ? 0 : scrollX, overview ? 0 : scrollY);
         if (layout.tiles().isEmpty()) {
-            Component empty = Component.translatable(TREE + "domain.unavailable");
-            graphics.drawString(font, empty, sheetX + (sheetWidth - font.width(empty)) / 2,
-                    sheetY + sheetHeight / 2, UiTheme.INK_DIM, false);
+            var tab = categories.stream().filter(item -> item.domain() == domain).findFirst().orElseThrow();
+            var lines = font.split(categorySummary(tab).copy().append("\n").append(categoryAdvice(tab)),
+                    Math.max(1, sheetWidth - 20));
+            int y = sheetY + Math.max(4, (sheetHeight - lines.size() * (font.lineHeight + 1)) / 2);
+            for (var line : lines) {
+                if (y + font.lineHeight > sheetY + sheetHeight) break;
+                graphics.drawString(font, line, sheetX + (sheetWidth - font.width(line)) / 2, y, UiTheme.INK_DIM, false);
+                y += font.lineHeight + 1;
+            }
             return;
         }
         graphics.enableScissor(sheetX, sheetY, sheetX + sheetWidth, sheetY + sheetHeight);
@@ -780,10 +921,19 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
                 continue;
             }
             Component count = Component.translatable(SHEET + "progress", tier.learned(), tier.total());
+            Component label = tierName(tier);
+            Component requirement = tier.benchTier() > 1 ? Component.translatable(
+                    SHEET + (shut ? "gate.needs" : "gate.open"), benchName(tier.benchTier())) : Component.empty();
+            int room = UiSheet.gateTextWidth(sheetWidth, font.width(count), shut);
+            boolean compact = font.width(label) + 8 + font.width(requirement) > room;
+            Component visible = compact && tier.benchTier() > 1 ? Component.translatable(
+                    SHEET + (shut ? "gate.needs_short" : "gate.open_short"), tier.benchTier()) : requirement;
             UiSheet.gateBar(graphics, font, sheetX, y, sheetWidth, TechTreeSheetLayout.GATE_HEIGHT,
-                    sheetX + 8, tierName(tier), tier.benchTier() > 1 ? Component.translatable(
-                            SHEET + (shut ? "gate.needs" : "gate.open"), benchName(tier.benchTier()))
-                            : Component.empty(), shut, sheetX + sheetWidth - 8, count);
+                    sheetX + 8, label, visible, shut, sheetX + sheetWidth - 8, count);
+            if (compact && mouseX >= sheetX && mouseX < sheetX + sheetWidth
+                    && mouseY >= Math.max(sheetY, y) && mouseY < Math.min(sheetY + sheetHeight, y + TechTreeSheetLayout.GATE_HEIGHT)) {
+                gateTooltip = label.copy().append("  ").append(requirement);
+            }
         }
         Optional<ResourceLocation> hovered = dragging ? Optional.empty()
                 : tileUnder(mouseX, mouseY).map(TechTreeSheetLayout.Tile::nodeId);
@@ -953,9 +1103,7 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         Component balance = ClientResearchCurrency.text(TREE + "balance",
                 currencyBalance());
         int right = barRight - 8;
-        int left = domainButtons.isEmpty() ? 0 : domainButtons.get(domainButtons.size() - 1).getX()
-                + domainButtons.get(domainButtons.size() - 1).getWidth() + 8;
-        balanceInBar = right - font.width(balance) >= left;
+        balanceInBar = right - font.width(balance) >= domainsRight;
         if (balanceInBar) {
             graphics.drawString(font, balance, right - font.width(balance), 8, UiTheme.MANILA, false);
         }
@@ -977,7 +1125,8 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
                 line = wrapped(graphics, adviceText(), left, line, inner,
                         adviceIsActionable() ? UiTheme.TEXT : UiTheme.TEXT_MUTED, 6) + 6;
             }
-            graphics.drawWordWrap(font, Component.translatable(BENCH + "select_hint"), left, line, inner,
+            graphics.drawWordWrap(font, earlierResearchRequired() ? Component.translatable(BENCH + "select_hint")
+                    : optionalResearchHint(), left, line, inner,
                     UiTheme.TEXT_MUTED);
             return;
         }
@@ -1006,7 +1155,8 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         if (node.isEmpty()) { inspectorBody.content(List.of(), 0); inspectorContentKey = List.of(); return; }
         var value = node.orElseThrow();
         var status = status(value);
-        var key = List.<Object>of(value, currentPreview(), status, graph, materialPage != null,
+        boolean earlierRequired = earlierResearchRequired();
+        var key = List.<Object>of(value, currentPreview(), status, graph, materialPage != null, earlierRequired,
                 net.minecraft.locale.Language.getInstance(), ClientResearchCurrency.policy());
         if (key.equals(inspectorContentKey)) { inspectorBody.scrollTo(inspectorScroll); return; }
         inspectorContentKey = key;
@@ -1016,6 +1166,10 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         if (value.benchTier() > 0) rows.add(ResearchTreeInspectorRow.text(ResearchTreeInspectorRow.Kind.EXPLANATION,
                 Component.translatable(SHEET + "bench_tier", value.benchTier()), UiTheme.TEXT_MUTED));
         rows.add(ResearchTreeInspectorRow.text(ResearchTreeInspectorRow.Kind.EXPLANATION, status.text(), status.color()));
+        if (!earlierRequired && !value.learned()) {
+            rows.add(ResearchTreeInspectorRow.text(ResearchTreeInspectorRow.Kind.EXPLANATION,
+                    optionalResearchHint(), UiTheme.TEXT_MUTED));
+        }
         var quote = previewFor(value);
         if (quote.isPresent() && !value.learned()) {
             var preview = quote.orElseThrow();
@@ -1327,6 +1481,11 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (categoryHelp != null) {
+            boolean dismiss = mouseY >= BAR_HEIGHT || categoryHelp.button().isMouseOver(mouseX, mouseY);
+            closeCategoryHelp();
+            if (dismiss) return true;
+        }
         if (button == 0 && holdRequired() && !selection.failed() && researchButton.visible && researchButton.active
                 && researchButton.isMouseOver(mouseX, mouseY)) {
             setFocused(null);
@@ -1338,7 +1497,7 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
         for (var child : children()) {
             if (child.mouseClicked(mouseX, mouseY, button)) {
                 // Next hands focus back to the sheet so Enter researches the blueprint it just selected.
-                setFocused(child == nextButton ? null : child);
+                setFocused(child == nextButton || !children().contains(child) ? null : child);
                 if (button == 0) {
                     setDragging(true);
                 }
@@ -1363,6 +1522,7 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (categoryHelp != null) return true;
         if (inspectorBody != null && inspectorBody.draggingScrollbar())
             return inspectorBody.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         if (pressedOnSheet) {
@@ -1407,6 +1567,10 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (categoryHelp != null) {
+            if (keyCode == 256 || keyCode == 258) closeCategoryHelp();
+            if (keyCode != 258) return true; // Tab continues to the next control.
+        }
         if (inspectorBody != null && inspectorBody.visible && inspectorBody.isFocused()
                 && inspectorBody.keyPressed(keyCode, scanCode, modifiers)) return true;
         boolean typing = searchBox != null && searchBox.isFocused();
@@ -1479,6 +1643,7 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (categoryHelp != null) return true;
         if (inspectorBody != null && inspectorBody.visible && inspectorBody.isMouseOver(mouseX, mouseY)) {
             inspectorBody.wheel(vertical);
             return true;
@@ -1500,10 +1665,22 @@ public final class TechTreeSheetScreen extends AbstractContainerScreen<ResearchB
     @Override
     protected void updateNarrationState(NarrationElementOutput output) {
         super.updateNarrationState(output);
+        if (categoryHelp != null) {
+            output.add(NarratedElementType.HINT, categoryHelp.text());
+            output.add(NarratedElementType.USAGE, Component.translatable(SHEET + "category.dismiss"));
+            return;
+        }
+        if (layout.tiles().isEmpty() && !categories.isEmpty()) {
+            var tab = categories.stream().filter(item -> item.domain() == domain).findFirst().orElseThrow();
+            output.add(NarratedElementType.HINT, categorySummary(tab));
+            output.add(NarratedElementType.USAGE, categoryAdvice(tab));
+            return;
+        }
         selection.selected().flatMap(graph::node).ifPresent(node -> output.add(NarratedElementType.HINT,
                 Component.literal(name(node)).append(". ").append(status(node).text())));
         if (!layout.tiles().isEmpty()) {
             output.add(NarratedElementType.USAGE, adviceText());
+            if (!earlierResearchRequired()) output.add(NarratedElementType.USAGE, optionalResearchHint());
         }
     }
 }

@@ -26,7 +26,8 @@ final class SettingsClientVerification {
                 require(ClientSettingsAccess.status().orElseThrow() == SettingsTransaction.Status.READY, "authoritative settings read " + phase);
                 var draft = ClientSettingsAccess.draft().orElseThrow();
                 if (phase == 401) {
-                    require(!draft.baseline().editable(), "non-operator sees read-only server settings");
+                    require(!draft.baseline().editable() && draft.baseline().profiles().isEmpty(),
+                            "non-operator sees read-only server settings without a profile list");
                     var mc = net.minecraft.client.Minecraft.getInstance();
                     if (readOnlyTicks++ == 0) { mc.setScreen(new com.gamergaming.taczweaponblueprints.client.settings.QuickSetupScreen(null)); return; }
                     if (readOnlyTicks < 5) return;
@@ -40,6 +41,9 @@ final class SettingsClientVerification {
                     ClientSettingsAccess.discard(); done();
                 } else if (phase == 402) {
                     require(draft.baseline().editable(), "operator receives an editable server session");
+                    var profiles = draft.baseline().profiles().orElseThrow();
+                    require(profiles.loaded() && profiles.listed(draft.baseline().profile().id())
+                            && !profiles.linkedTree().isEmpty(), "operator receives the active profile and linked tree");
                     draft.setBoolean("enableResearch", false);
                     require(ModConfigs.BLUEPRINT.enableResearch.getUnconditional(), "draft change leaves Fzzy client config untouched");
                     ClientSettingsAccess.discard(); done();

@@ -23,6 +23,7 @@ public class PlayerRecipeData implements IPlayerRecipeData {
     public static final int MAX_RESOURCE_ID_LENGTH = PlayerProgressionLimits.MAX_RESOURCE_ID_LENGTH;
 
     private static final String DATA_VERSION_TAG = "DataVersion";
+    private static final String PENDING_RECIPES_TAG = "PendingLegacyRecipes";
     private static final String RECIPES_TAG = "Recipes";
     private static final String BLUEPRINTS_TAG = "Blueprints";
     private static final String DISCOVERED_BLUEPRINTS_TAG = "DiscoveredBlueprints";
@@ -40,6 +41,7 @@ public class PlayerRecipeData implements IPlayerRecipeData {
     private static final String MEMBERS_TAG = "Members";
     private static final String TOTAL_MEMBERS_TAG = "TotalMembers";
 
+    private final Set<String> pendingLegacyRecipes = new LinkedHashSet<>();
     private final Set<String> learnedRecipes = new LinkedHashSet<>();
     private final Set<String> learnedBlueprints = new LinkedHashSet<>();
     private final Set<String> discoveredBlueprints = new LinkedHashSet<>();
@@ -292,6 +294,7 @@ public class PlayerRecipeData implements IPlayerRecipeData {
             }
             throw exception;
         }
+        pendingLegacyRecipes.remove(recipeId);
         return BlueprintLearningMutation.Result.applied(
                 learnedChanged,
                 discoveredChanged,
@@ -301,7 +304,19 @@ public class PlayerRecipeData implements IPlayerRecipeData {
     @Override
     public boolean addRecipe(String recipeId) {
         String normalizedId = normalizeResourceId(recipeId);
-        return addBounded(learnedRecipes, normalizedId);
+        if (!addBounded(learnedRecipes, normalizedId)) return false;
+        pendingLegacyRecipes.add(normalizedId);
+        return true;
+    }
+
+    @Override
+    public Set<String> pendingLegacyRecipes() {
+        return Collections.unmodifiableSet(pendingLegacyRecipes);
+    }
+
+    @Override
+    public void finishLegacyMigration(String recipeId) {
+        pendingLegacyRecipes.remove(recipeId);
     }
 
     @Override
@@ -330,6 +345,7 @@ public class PlayerRecipeData implements IPlayerRecipeData {
     @Override
     public boolean removeRecipe(String recipeId) {
         String normalizedId = normalizeResourceId(recipeId);
+        pendingLegacyRecipes.remove(normalizedId);
         return normalizedId != null && learnedRecipes.remove(normalizedId);
     }
 
@@ -449,8 +465,21 @@ public class PlayerRecipeData implements IPlayerRecipeData {
     @Override
     public void replaceRecipes(Collection<String> recipeIds) {
         Collection<String> snapshot = boundedNormalizedSnapshot(recipeIds);
+        pendingLegacyRecipes.retainAll(snapshot);
+        for (String id : snapshot) {
+            if (!learnedRecipes.contains(id)) pendingLegacyRecipes.add(id);
+        }
         learnedRecipes.clear();
         learnedRecipes.addAll(snapshot);
+    }
+
+    @Override
+    public void restoreRecipes(Collection<String> recipes, Set<String> pending) {
+        var restored = Set.copyOf(pending);
+        replaceRecipes(recipes);
+        pendingLegacyRecipes.clear();
+        pendingLegacyRecipes.addAll(restored);
+        pendingLegacyRecipes.retainAll(learnedRecipes);
     }
 
     @Override
@@ -485,6 +514,7 @@ public class PlayerRecipeData implements IPlayerRecipeData {
 
     @Override
     public void clearRecipes() {
+        pendingLegacyRecipes.clear();
         learnedRecipes.clear();
         learnedBlueprints.clear();
     }
@@ -494,6 +524,11 @@ public class PlayerRecipeData implements IPlayerRecipeData {
         CompoundTag nbt = new CompoundTag();
         nbt.putInt(DATA_VERSION_TAG, PlayerProgressionLimits.DATA_VERSION);
         nbt.put(RECIPES_TAG, writeSortedIds(learnedRecipes));
+        // Keep existing saves byte-for-byte compatible when the legacy
+        // default already describes exactly which recipes await migration.
+        if (!pendingLegacyRecipes.equals(learnedBlueprints.isEmpty() ? learnedRecipes : Set.of())) {
+            nbt.put(PENDING_RECIPES_TAG, writeSortedIds(pendingLegacyRecipes));
+        }
         nbt.put(BLUEPRINTS_TAG, writeSortedIds(learnedBlueprints));
         nbt.put(DISCOVERED_BLUEPRINTS_TAG, writeSortedIds(discoveredBlueprints));
         nbt.putInt(RESEARCH_POINTS_TAG, researchPoints);
@@ -522,6 +557,7 @@ public class PlayerRecipeData implements IPlayerRecipeData {
 
     @Override
     public synchronized void deserializeNBT(CompoundTag nbt) {
+        pendingLegacyRecipes.clear();
         learnedRecipes.clear();
         learnedBlueprints.clear();
         discoveredBlueprints.clear();
@@ -538,6 +574,14 @@ public class PlayerRecipeData implements IPlayerRecipeData {
 
         learnedRecipes.addAll(readSortedIds(nbt, RECIPES_TAG));
         learnedBlueprints.addAll(readSortedIds(nbt, BLUEPRINTS_TAG));
+        if (nbt.contains(PENDING_RECIPES_TAG)) {
+            pendingLegacyRecipes.addAll(readSortedIds(nbt, PENDING_RECIPES_TAG));
+            pendingLegacyRecipes.retainAll(learnedRecipes);
+        } else if (learnedBlueprints.isEmpty()) {
+            // Recipe-only saves predate durable output IDs. In mixed saves we
+            // cannot distinguish old rollback aliases from genuine imports.
+            pendingLegacyRecipes.addAll(learnedRecipes);
+        }
 
         int dataVersion = nbt.contains(DATA_VERSION_TAG, Tag.TAG_ANY_NUMERIC)
                 ? Math.max(0, nbt.getInt(DATA_VERSION_TAG))

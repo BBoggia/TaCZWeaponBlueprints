@@ -33,6 +33,62 @@ class SettingsPacketTest {
             SettingsReplyPacket.STREAM_CODEC.encode(b, empty); assertEquals(empty, SettingsReplyPacket.STREAM_CODEC.decode(b));
         } finally { b.release(); }
     }
+    @Test void onlyOperatorsReceiveBoundedProfileChoicesAndManualEntryStaysInTheDraft() {
+        var config = new BlueprintConfig();
+        var baseline = FzzySettingsAdapter.capture(config);
+        var profile = SettingsPresentation.Profile.unavailable("test:current");
+        var settings = new SettingsSnapshot(UUID.randomUUID(), "abc", true, baseline, profile);
+        var list = new SettingsProfiles(List.of(new SettingsProfiles.Choice("test:custom", "My tree")),
+                false, true, "test:previous", "test:tree",
+                com.gamergaming.taczweaponblueprints.resource.research.ResearchProfileStatus.State.READY,
+                com.gamergaming.taczweaponblueprints.villager.stock.StockReloadBarrier.Outcome.RETAINED);
+        assertThrows(IllegalArgumentException.class, () ->
+                new SettingsSnapshot(UUID.randomUUID(), "abc", false, baseline, profile).withProfiles(list));
+        var reply = new SettingsReplyPacket(UUID.randomUUID(), SettingsTransaction.Status.READY, settings.withProfiles(list));
+        var b = buffer();
+        try {
+            SettingsReplyPacket.STREAM_CODEC.encode(b, reply);
+            assertEquals(reply, SettingsReplyPacket.STREAM_CODEC.decode(b));
+            assertEquals(0, b.readableBytes());
+        } finally { b.release(); }
+        var draft = new SettingsEditSession(reply.snapshot());
+        draft.setProfile("test:custom");
+        assertEquals("test:custom", SettingsValues.scalar(draft.preview().get(SettingsProfiles.FIELD)));
+        draft.setProfile("test:staged");
+        assertEquals("test:staged", SettingsValues.scalar(draft.preview().get(SettingsProfiles.FIELD)));
+        for (String bad : List.of("", "bad", ":empty", "bad:CAPITALS", "a:" + "a".repeat(255), "a:b\"\nkey=true"))
+            assertThrows(IllegalArgumentException.class, () -> draft.setProfile(bad));
+        assertEquals(baseline, FzzySettingsAdapter.capture(config));
+        draft.freeze();
+        assertThrows(IllegalStateException.class, () -> draft.setProfile("test:custom"));
+        assertTrue(list.fit(0).truncated());
+        assertTrue(list.fit(0).choices().isEmpty());
+    }
+
+    @Test void choiceBudgetPreservesSettingsForLargeCatalogs() {
+        var entries = java.util.stream.IntStream.range(0, SettingsProfiles.MAX_CHOICES)
+                .mapToObj(i -> new SettingsProfiles.Choice("test:profile_" + i, "界".repeat(80))).toList();
+        var list = new SettingsProfiles(entries, false, true, "", "",
+                com.gamergaming.taczweaponblueprints.resource.research.ResearchProfileStatus.State.NO_TREE,
+                com.gamergaming.taczweaponblueprints.villager.stock.StockReloadBarrier.Outcome.CURRENT);
+        var values = new LinkedHashMap<>(FzzySettingsAdapter.capture(new BlueprintConfig()));
+        values.put("startingBlueprints", "x".repeat(160000));
+        var settings = new SettingsSnapshot(UUID.randomUUID(), "abc", true, values, SettingsPresentation.Profile.unavailable("test:id"));
+        var trimmed = SettingsReplyPacket.withChoices(settings, list);
+        assertTrue(trimmed.profiles().orElseThrow().truncated());
+        assertEquals(values, trimmed.values());
+        var packet = new SettingsReplyPacket(UUID.randomUUID(), SettingsTransaction.Status.READY, trimmed);
+        var b = buffer();
+        try {
+            SettingsReplyPacket.STREAM_CODEC.encode(b, packet);
+            assertTrue(b.readableBytes() <= SettingsReplyPacket.MAX_BYTES);
+            assertEquals(packet, SettingsReplyPacket.STREAM_CODEC.decode(b));
+        } finally { b.release(); }
+        assertThrows(IllegalArgumentException.class, () -> new SettingsProfiles.Choice("no_namespace", "x"));
+        assertThrows(IllegalArgumentException.class, () -> new SettingsProfiles(List.of(entries.getFirst(), entries.getFirst()),
+                false, true, "", "", list.state(), list.reload()));
+    }
+
     @Test void duplicateFieldsAndExcessiveCountsAreRejected() {
         for (int count : List.of(-1, 129, 2)) {
             var b = buffer();

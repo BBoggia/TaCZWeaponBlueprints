@@ -3,7 +3,6 @@ package com.gamergaming.taczweaponblueprints.resource.research;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,7 +17,6 @@ import com.gamergaming.taczweaponblueprints.capabilities.PlayerProgressionLimits
 import com.gamergaming.taczweaponblueprints.compat.fzzy_config.BlueprintConfig;
 import com.gamergaming.taczweaponblueprints.init.ModConfigs;
 import com.gamergaming.taczweaponblueprints.item.BlueprintData;
-import com.gamergaming.taczweaponblueprints.item.BlueprintKind;
 import com.gamergaming.taczweaponblueprints.journal.BlueprintJournalBuilder;
 import com.gamergaming.taczweaponblueprints.journal.BlueprintJournalSnapshot;
 import com.gamergaming.taczweaponblueprints.progression.BlueprintProgressionConfigSnapshot;
@@ -76,11 +74,13 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                 TAG_DIRECTORY,
                 BlueprintLootTag.CODEC,
                 "blueprint tag");
+        var profileSources = new LinkedHashMap<ResourceLocation, String>();
+        var treeSources = new LinkedHashMap<ResourceLocation, String>();
         Map<ResourceLocation, BlueprintResearchProfile> profiles = loadDefinitions(
                 resourceManager,
                 PROFILE_DIRECTORY,
                 BlueprintResearchProfile.CODEC,
-                "research profile");
+                "research profile", profileSources);
         Map<ResourceLocation, BlueprintResearchRule> rules = loadDefinitions(
                 resourceManager,
                 RULE_DIRECTORY,
@@ -95,7 +95,7 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                 resourceManager,
                 TECH_TREE_DIRECTORY,
                 ResearchTechTreeDefinition.CODEC,
-                "Research Tech Tree");
+                "Research Tech Tree", treeSources);
         Map<ResourceLocation, ResearchTechTreeEntryBundle> techTreeEntryBundles = loadDefinitions(
                 resourceManager,
                 TECH_TREE_ENTRY_DIRECTORY,
@@ -118,7 +118,8 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                     groups,
                     techTrees,
                     techTreeEntryBundles,
-                    automaticPlacementProfiles).withResearchData(data);
+                    automaticPlacementProfiles).withResearchData(data,
+                            new BlueprintResearchSnapshot.Sources(profileSources, treeSources));
             BlueprintResearchIngredientValidator.validateExactItems(
                     snapshot,
                     id -> BuiltInRegistries.ITEM.containsKey(id)
@@ -419,6 +420,14 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                 resolutionContext(profileId, config), profileId, playerData).resolver();
     }
 
+    /** Only Research Bench output uses this view. Item learning always uses the original rules. */
+    public Function<ResourceLocation, BlueprintResearchPolicy> printingResolverFor(IPlayerRecipeData playerData) {
+        if (progressionConfig().requireEarlierResearch()) return policyResolverFor(playerData);
+        var access = planningAccessFor(playerData);
+        if (!access.authority().targetOnly()) return policyResolverFor(playerData);
+        return id -> access.authority().purchasePolicy(access.policyResolver().apply(id));
+    }
+
     /**
      * Resolves structural player policies and automatic-root authority from one
      * immutable catalog/research/automatic publication context. Whole-path
@@ -433,7 +442,7 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
         return new ResearchPlanningAccess(
                 resolution.structuralResolver(),
                 resolution.exempt(),
-                researchPathAuthority(context, profileId, resolution),
+                researchPathAuthority(context, profileId, resolution).forPurchases(config),
                 new ResearchRouteFingerprint.Context(
                         context.catalog().revision(),
                         context.research().revision(),
@@ -464,7 +473,13 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
         BlueprintProgressionConfigSnapshot config = progressionConfig();
         ResolutionContext context = resolutionContext(
                 config.activeProfileId(), config);
-        return buildTree(context, playerData);
+        return buildTree(context, playerData, purchaseAuthority(context, playerData));
+    }
+
+    /** Diagnostics and pack validation always inspect the authored and generated links. */
+    public ResearchTreePublication authoringPublicationFor(IPlayerRecipeData playerData) {
+        var config = progressionConfig().withEarlierResearch(true);
+        return buildTree(resolutionContext(config.activeProfileId(), config), playerData, ResearchPathAuthority.authored());
     }
 
     /** Builds Journal and tree from one catalog/research/automatic publication context. */
@@ -489,6 +504,8 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                         && policyAccess.profileId().equals(config.activeProfileId())
                                 ? policyAccess.profileCraftingPolicies()
                                 : Map.of();
+        // Both views use the same proof. The default path does no additional catalog work.
+        var authority = purchaseAuthority(context, playerData);
         BlueprintJournalSnapshot journal = BlueprintJournalBuilder.build(
                 context.catalog().blueprints(),
                 context.research().snapshot(),
@@ -501,8 +518,8 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                         context.catalog().blueprints().get(id)),
                 context.automatic().prerequisitePlan().orElse(null),
                 progressionPolicies,
-                craftingPolicies);
-        ResearchTreePublication tree = buildTree(context, playerData);
+                craftingPolicies, authority);
+        ResearchTreePublication tree = buildTree(context, playerData, authority);
         if (policyAccess != null && policyAccess.config().enforceResearchTiers() && !progressionPolicies.isEmpty()) {
             // Tell the client which Research Bench each blueprint needs so the Tech Tree can group by it.
             tree = tree.withBenchTiers(id -> {
@@ -517,10 +534,19 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                 context.research().revision());
     }
 
+    private ResearchPathAuthority purchaseAuthority(ResolutionContext context, IPlayerRecipeData playerData) {
+        var config = context.config();
+        if (config.requireEarlierResearch()) return ResearchPathAuthority.authored();
+        var profile = config.activeProfileId();
+        return researchPathAuthority(context, profile, policyResolution(context, profile, playerData))
+                .forPurchases(config);
+    }
+
     private ResearchTreePublication buildTree(
             ResolutionContext context,
-            IPlayerRecipeData playerData) {
-        return ResearchTreeBuilder.buildPublication(
+            IPlayerRecipeData playerData,
+            ResearchPathAuthority authority) {
+        return ResearchTreeBuilder.buildPlayerPublication(
                 context.catalog().blueprints(),
                 context.research().snapshot(),
                 context.config(),
@@ -531,7 +557,7 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                         id,
                         context.catalog().blueprints().get(id)),
                 context.automatic().candidates().orElse(null),
-                context.automatic().prerequisitePlan().orElse(null));
+                context.automatic().prerequisitePlan().orElse(null), null, authority);
     }
 
     private BlueprintResearchPolicy resolvePolicy(
@@ -568,81 +594,10 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
             ResolutionContext context,
             ResourceLocation profileId,
             PolicyResolution resolution) {
-        if (!context.research().snapshot().usesAutomaticWeaponPlacement(profileId)) {
-            return ResearchPathAuthority.authored();
-        }
-        Set<ResourceLocation> managedWeapons = context.catalog().blueprints().entrySet().stream()
-                .filter(entry -> isWeapon(entry.getValue()))
-                .map(Map.Entry::getKey)
-                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-        if (!context.automatic().authorityReady()) {
-            return ResearchPathAuthority.automaticUnavailable(managedWeapons);
-        }
-        var candidates = context.automatic().candidates().orElseThrow();
-        var plan = context.automatic().prerequisitePlan().orElseThrow();
-        Map<ResourceLocation, ResearchPathAuthority.NodeExpectation> expectations =
-                new LinkedHashMap<>();
-        candidates.eligibleProposals().keySet().stream()
-                .map(ResourceLocation::tryParse)
-                .filter(java.util.Objects::nonNull)
-                .sorted(java.util.Comparator.comparing(ResourceLocation::toString))
-                .forEach(blueprintId -> {
-                    ResearchRequirements generated = plan.requirementsFor(blueprintId);
-                    List<Set<ResourceLocation>> activeGroups = new java.util.ArrayList<>();
-                    boolean invalidGroup = false;
-                    for (ResearchPrerequisiteGroup group : generated.allOf()) {
-                        LinkedHashSet<ResourceLocation> rebased = group.anyOf().stream()
-                                .map(prerequisite -> resolution.entryPointReplacements()
-                                        .getOrDefault(prerequisite, prerequisite))
-                                .filter(prerequisite -> !prerequisite.equals(blueprintId))
-                                .collect(java.util.stream.Collectors.toCollection(
-                                        LinkedHashSet::new));
-                        if (rebased.stream().anyMatch(resolution.exempt())) {
-                            continue;
-                        }
-                        if (rebased.isEmpty()) {
-                            invalidGroup = true;
-                            break;
-                        }
-                        activeGroups.add(Set.copyOf(rebased));
-                    }
-                    if (invalidGroup) {
-                        return;
-                    }
-                    if (!activeGroups.isEmpty()) {
-                        expectations.put(
-                                blueprintId,
-                                ResearchPathAuthority.NodeExpectation.requirements(activeGroups));
-                        return;
-                    }
-                    if (!generated.allOf().isEmpty()) {
-                        expectations.put(
-                                blueprintId,
-                                ResearchPathAuthority.NodeExpectation.root(
-                                        ResearchPathAuthority.RootProvenance
-                                                .PROGRESSION_EXEMPT_BOUNDARY));
-                        return;
-                    }
-                    String omission = plan.omittedCandidates().get(blueprintId);
-                    if ("generated_root".equals(omission)) {
-                        expectations.put(
-                                blueprintId,
-                                ResearchPathAuthority.NodeExpectation.root(
-                                        ResearchPathAuthority.RootProvenance
-                                                .GENERATED_FOUNDATION));
-                    } else if ("mode_does_not_create_prerequisites".equals(omission)) {
-                        expectations.put(
-                                blueprintId,
-                                ResearchPathAuthority.NodeExpectation.root(
-                                        ResearchPathAuthority.RootProvenance
-                                                .GENERATED_INDEPENDENT_ROOT));
-                    }
-                });
-        return ResearchPathAuthority.automaticReady(managedWeapons, expectations);
-    }
-
-    private static boolean isWeapon(BlueprintData data) {
-        return data != null && data.getKind() == BlueprintKind.GUN;
+        return ResearchAuthorityResolver.resolve(context.research().snapshot(), profileId,
+                context.catalog().blueprints(), resolution.entryPointReplacements(), resolution.exempt(),
+                context.automatic().authorityReady() ? context.automatic().candidates().orElseThrow() : null,
+                context.automatic().prerequisitePlan().orElse(null));
     }
 
     private ResolutionContext resolutionContext(
@@ -758,6 +713,12 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
             String directory,
             Codec<T> codec,
             String typeName) {
+        return loadDefinitions(resourceManager, directory, codec, typeName, null);
+    }
+
+    private static <T> Map<ResourceLocation, T> loadDefinitions(
+            ResourceManager resourceManager, String directory, Codec<T> codec, String typeName,
+            Map<ResourceLocation, String> sources) {
         Map<ResourceLocation, T> definitions = new LinkedHashMap<>();
         resourceManager.listResources(directory, id -> id.getPath().endsWith(".json")).entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
@@ -765,6 +726,10 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                     ResourceLocation resourceId = entry.getKey();
                     ResourceLocation definitionId = definitionId(resourceId, directory);
                     T definition = readDefinition(resourceId, entry.getValue(), codec, typeName);
+                    if (sources != null) {
+                        String pack = entry.getValue().sourcePackId();
+                        if (pack != null && !pack.isBlank()) sources.put(definitionId, pack);
+                    }
                     if (definitions.put(definitionId, definition) != null) {
                         throw new IllegalStateException("Duplicate blueprint " + typeName + " ID " + definitionId);
                     }

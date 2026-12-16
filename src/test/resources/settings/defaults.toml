@@ -16,6 +16,7 @@ researchCostMode = "POINTS_AND_ITEMS"
 researchCostPercent = 100
 tierTwoResearchCostPercent = 200
 tierThreeResearchCostPercent = 300
+requireEarlierResearch = true
 treeResearchResultMode = "DIRECT_LEARN"
 creativeBypassesResearchCost = false
 researchCurrencyKind = "PHYSICAL_ITEM"

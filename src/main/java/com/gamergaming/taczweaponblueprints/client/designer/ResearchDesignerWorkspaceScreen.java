@@ -100,7 +100,7 @@ public final class ResearchDesignerWorkspaceScreen extends Screen {
                 var candidate=result.candidate().get();var facts=context.get();var knowledge=new PlayerRecipeData();
                 catalog.keySet().forEach(id->knowledge.discoverBlueprint(id.toString()));
                 tree=ResearchDesignerPreview.evaluate(candidate,catalog,new ResearchDesignerPreview.Scenario(
-                    DesignerCapturedSettings.progression(capture.get(),candidate.profile()),DesignerCapturedSettings.features(capture.get()),
+                    DesignerCapturedSettings.progression(capture.get(),candidate.profile()).withEarlierResearch(true),DesignerCapturedSettings.features(capture.get()),
                     knowledge,facts::blocked,facts::exempt,Optional.empty(),false)).tree();
             }
             var labels=new TreeMap<String,String>();catalog.forEach((id,data)->labels.put(id.toString(),data.getNameKey()));

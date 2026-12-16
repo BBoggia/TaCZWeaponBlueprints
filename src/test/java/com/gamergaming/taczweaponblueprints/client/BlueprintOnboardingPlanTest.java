@@ -18,6 +18,14 @@ import net.minecraft.resources.ResourceLocation;
 
 class BlueprintOnboardingPlanTest {
     @Test
+    void disabledResearchDoesNotSuggestPlacingABenchOrBuyingResearch() {
+        var plan = BlueprintOnboardingPlan.researchDisabled();
+        assertEquals(List.of("journal", "research_off"),
+                plan.steps().stream().map(BlueprintOnboardingPlan.Step::key).toList());
+        assertEquals(List.of(), plan.earningHelp());
+    }
+
+    @Test
     void freshProgressionPointsToDisclosureSafeEarningHelp() {
         HelpEntry first = help("first");
         BlueprintOnboardingPlan plan = BlueprintOnboardingPlan.from(

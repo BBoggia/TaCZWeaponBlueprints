@@ -43,12 +43,15 @@ public record SettingsRequestPacket(UUID request, Action action, SettingsChangeP
         b.writeVarInt(values.size()); values.forEach((id, value) -> { b.writeUtf(id, 64); b.writeUtf(value, SettingsReplyPacket.MAX_BYTES); });
     }
     static boolean mapFits(Map<String, String> values, int limit) {
-        if (values.size() > 128) return false;
+        return mapSize(values) <= limit;
+    }
+    static long mapSize(Map<String, String> values) {
+        if (values.size() > 128) return Long.MAX_VALUE;
         long size = 5;
         for (var entry : values.entrySet()) {
-            if (entry.getKey().length() > 64) return false;
+            if (entry.getKey().length() > 64) return Long.MAX_VALUE;
             size += entry.getKey().getBytes(StandardCharsets.UTF_8).length + entry.getValue().getBytes(StandardCharsets.UTF_8).length + 10L;
         }
-        return size <= limit;
+        return size;
     }
 }

@@ -522,6 +522,7 @@ final class ResolvedResearchPathGraph {
                         && !pendingNodeEligible.test(blueprintId)) {
                     status = BlueprintResearchService.Status.POLICY_INELIGIBLE;
                 }
+                if (status == null) policy = authority.afterValidation(policy);
                 draft.policy = policy;
                 draft.status = status;
                 draft.resolved = true;
@@ -778,6 +779,9 @@ final class ResolvedResearchPathGraph {
             if (draft.status != null || draft.policy == null
                     || !draft.policy.requirements().allOf().isEmpty()) {
                 return Optional.empty();
+            }
+            if (authority.targetOnly()) {
+                return Optional.of(ResearchPathAuthority.RootProvenance.OPTIONAL_EARLIER_RESEARCH);
             }
             return authority.rootProvenance(draft.id).or(() -> Optional.of(
                     ResearchPathAuthority.RootProvenance.AUTHORED_ROOT));

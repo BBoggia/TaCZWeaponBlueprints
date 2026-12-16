@@ -5,6 +5,11 @@ rules** for detailed properties. On small windows, use **Project â†’ Advanced â†
 simulation**. A saved server capture supplies
 catalog, item, tag and settings facts for offline evaluation.
 
+The editor keeps all prerequisite links. **Test** uses **Require earlier
+research** from the capture. If it was off, the simulated purchase checks
+only the selected blueprint. Older captures assume it was on. Make a fresh
+capture to test a changed server setting.
+
 ## Research properties
 
 The property page shows the captured source rule, the local override, the value

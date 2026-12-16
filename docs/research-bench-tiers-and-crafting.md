@@ -145,8 +145,10 @@ placed late keeps its depth tier. To pin one weapon, give it an exact rule with
 for the M249, which scores low but is set to Tier 2.
 
 A raised weapon can sit in front of a weaker one that keeps a lower tier.
-The Tech Tree places each weapon in its own Research Bench tier and keeps
-prerequisite links, including links back to an earlier tier. The selected
+The Tech Tree places each weapon in its own Research Bench tier. Turning off
+[Require earlier research](research-path-purchases.md#require-earlier-research)
+keeps these tiers and checks only the selected blueprint's tier. By default,
+players see prerequisite links, including links back to an earlier tier. The selected
 purchase quote checks the tiers of every blueprint still being learned.
 Already learned prerequisites do not raise the remaining purchase's bench
 requirement or move its node. The bundled TaCZ tree has no tier inversion.
@@ -185,9 +187,9 @@ every loaded catalog entry and confirms whether crafting coverage is complete.
 ## Native and external crafting tables
 
 Crafting Workbenches use TaCZ's Gun Smith Table menu and recipe implementation.
-Before a recipe is shown or crafted, the server requires canonical learned or
-exempt knowledge, the current physical workstation, the resolved crafting
-tier, and every crafting-scoped Progression Gate.
+For a blueprint recipe, the server checks that the player has learned the
+blueprint or qualifies for an exemption. It also checks the physical station,
+the required crafting tier and each Progression Gate that applies to crafting.
 
 JEI and EMI provide help pages and blueprint information only. They do not
 pretend that a context-free recipe page has an active, server-verified
@@ -212,6 +214,49 @@ The mod suppresses only the ordinary recipe for `tacz:gun_smith_table`.
 Players build the three crafting Workbench levels instead. The original TaCZ
 block, item, menu, assets, and existing placed tables remain available. A
 higher-priority datapack can deliberately restore or replace that recipe.
+
+## Equipment from third-party TaCZ packs
+
+A pack can use a standard TaCZ Gun Smith Table recipe to craft an ordinary
+item such as a helmet. With blueprints enabled, the recipe can appear at a
+Workbench that includes its tab and allows its recipe ID. Players still need
+the ingredients. The item gains no blueprint, Tech Tree node or research cost.
+
+Use your pack's own namespace for the recipe ID. The server checks the actual
+result and requires a registered item, a nonempty stack and at least one
+resolved ingredient with a positive count. The recipe ID and result item must
+both be outside `tacz`, `taczweaponblueprints` and `taczmagazines`. A vanilla
+item such as `minecraft:leather_helmet` is a valid result. Guns, ammo,
+attachments, ammo boxes and the magazine tab are excluded from this rule.
+Missing TaCZ indexes and duplicate blueprint recipes grant no access.
+
+**Upgrading an existing pack.** If you relied on these recipes being hidden,
+restrict their IDs in the TaCZ recipe filter for each affected Workbench.
+Changing a blueprint tier does not restrict ordinary equipment. If you add a
+custom recipe group, include it in the station's tabs. Reload the pack and
+reopen the Workbench after changing a filter, since TaCZ can retain the filter
+from when the menu opened. A stricter filter blocks both learned recipes and
+ordinary equipment immediately. Relaxing a filter can require reopening the
+Workbench. If the available pack namespaces change, the screen rebuilds its
+filter controls and resets their selections.
+
+If Minecraft rejects a reload and TaCZ loses its station list, the Workbench
+can reuse the last successful station rules while the server still uses the
+same recipes. A successful reload replaces those rules, including when a pack
+intentionally removes a station.
+
+Each ingredient row needs a separate share of the available materials. For
+example, two cobblestone plus two items from a tag that accepts cobblestone
+cost four items in total. If two rows match the same stack, the server checks
+for a complete allocation before TaCZ consumes anything. A failed check
+leaves the inventory unchanged.
+
+The server rebuilds this list with the blueprint catalog and checks the live
+recipe again before crafting. Removed or replaced recipes cannot use their
+previous approval. Within the 4,096 recipe ID limit, the server reserves space
+for the full blueprint catalog and eligible magazine catalog first. Remaining
+slots go to ordinary recipes in recipe ID order, independent of what a player
+has learned. An entry beyond that limit stays unavailable.
 
 ## Reload and multiplayer behavior
 
