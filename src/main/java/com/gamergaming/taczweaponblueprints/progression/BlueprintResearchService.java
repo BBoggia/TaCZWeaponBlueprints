@@ -298,7 +298,7 @@ public final class BlueprintResearchService {
                 pathProgressionExempt = planningAccess.progressionExempt();
                 pathAuthority = planningAccess.authority();
             } else {
-                policyResolver = BlueprintResearchDataManager.INSTANCE.policyResolverFor(playerData);
+                policyResolver = BlueprintResearchDataManager.INSTANCE.printingResolverFor(playerData);
                 pathProgressionExempt = BlueprintProgressionAccess::isProgressionExempt;
                 pathAuthority = ResearchPathAuthority.authored();
             }
@@ -1025,6 +1025,17 @@ public final class BlueprintResearchService {
             if (output == null || output.isEmpty()) {
                 return Result.failure(Status.TRANSACTION_FAILED, id, currentPoints, resultMode);
             }
+            // A custom output with stricter provenance must still be usable by this buyer.
+            if (output.getItem() instanceof BlueprintItem) {
+                if (BlueprintItem.getBlueprintId(output).filter(blueprintId::equals).isEmpty()) {
+                    return Result.failure(Status.TRANSACTION_FAILED, id, currentPoints, resultMode);
+                }
+                var mode = BlueprintItem.physicalLearningMode(output, BlueprintLearningService.DEFAULT_PHYSICAL_BLUEPRINT_MODE);
+                if (!mode.learningPermitted() || mode.prerequisitesRequired()
+                        && !BlueprintResearchDataManager.INSTANCE.policyFor(blueprintId, playerData).prerequisitesSatisfied()) {
+                    return Result.failure(Status.PREREQUISITES_REQUIRED, id, currentPoints, resultMode);
+                }
+            }
         }
 
         int pointsSpent = bypassCost ? 0 : policy.researchCost().points();
@@ -1167,7 +1178,7 @@ public final class BlueprintResearchService {
         }
         boolean recipesRestored = true;
         try {
-            playerData.replaceRecipes(knowledgeSnapshot.learnedRecipes());
+            playerData.restoreRecipes(knowledgeSnapshot.learnedRecipes(), knowledgeSnapshot.pendingRecipes());
         } catch (RuntimeException exception) {
             recipesRestored = false;
             TaCZWeaponBlueprints.LOGGER.error(
@@ -1494,6 +1505,7 @@ public final class BlueprintResearchService {
             Set<String> learnedBlueprints,
             Set<String> discoveredBlueprints,
             Set<String> learnedRecipes,
+            Set<String> pendingRecipes,
             int researchPoints,
             Map<String, Integer> archivedFragments,
             Map<String, Integer> progressionCriteria,
@@ -1503,6 +1515,7 @@ public final class BlueprintResearchService {
                     Set.copyOf(playerData.getLearnedBlueprints()),
                     Set.copyOf(playerData.getDiscoveredBlueprints()),
                     Set.copyOf(playerData.getLearnedRecipes()),
+                    Set.copyOf(playerData.pendingLegacyRecipes()),
                     playerData.getResearchPoints(),
                     Map.copyOf(playerData.getArchivedBlueprintFragments()),
                     Map.copyOf(playerData.getProgressionCriteria()), Map.copyOf(playerData.getArchivedAnalysisFragments()));

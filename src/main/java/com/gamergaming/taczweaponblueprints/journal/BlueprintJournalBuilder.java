@@ -13,6 +13,8 @@ import com.gamergaming.taczweaponblueprints.item.BlueprintData;
 import com.gamergaming.taczweaponblueprints.item.BlueprintKind;
 import com.gamergaming.taczweaponblueprints.progression.BlueprintProgressionConfigSnapshot;
 import com.gamergaming.taczweaponblueprints.progression.ResearchProgressionConnectivity;
+import com.gamergaming.taczweaponblueprints.progression.ResearchPathAuthority;
+import com.gamergaming.taczweaponblueprints.resource.research.ResearchAuthorityResolver;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchPolicy;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchPolicyResolver;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchSnapshot;
@@ -59,7 +61,7 @@ public final class BlueprintJournalBuilder {
                 blockedPredicate,
                 ignored -> false,
                 automaticPrerequisites,
-                Map.of());
+                null);
     }
 
     public static BlueprintJournalSnapshot build(
@@ -72,7 +74,7 @@ public final class BlueprintJournalBuilder {
             AutomaticWeaponPrerequisitePlan automaticPrerequisites) {
         return build(
                 catalog, researchSnapshot, config, playerData, blockedPredicate,
-                progressionExemptPredicate, automaticPrerequisites, Map.of());
+                progressionExemptPredicate, automaticPrerequisites, null);
     }
 
     public static BlueprintJournalSnapshot build(
@@ -100,10 +102,28 @@ public final class BlueprintJournalBuilder {
             AutomaticWeaponPrerequisitePlan automaticPrerequisites,
             Map<ResourceLocation, ResolvedBlueprintProgressionPolicy> progressionPolicies,
             Map<ResourceLocation, ResolvedBlueprintCraftingPolicy> craftingPolicies) {
+        return build(catalog, researchSnapshot, config, playerData,
+                blockedPredicate, progressionExemptPredicate, automaticPrerequisites, progressionPolicies, craftingPolicies, null);
+    }
+
+    public static BlueprintJournalSnapshot build(
+            Map<ResourceLocation, BlueprintData> catalog,
+            BlueprintResearchSnapshot researchSnapshot,
+            BlueprintProgressionConfigSnapshot config,
+            IPlayerRecipeData playerData,
+            Predicate<String> blockedPredicate,
+            Predicate<ResourceLocation> progressionExemptPredicate,
+            AutomaticWeaponPrerequisitePlan automaticPrerequisites,
+            Map<ResourceLocation, ResolvedBlueprintProgressionPolicy> progressionPolicies,
+            Map<ResourceLocation, ResolvedBlueprintCraftingPolicy> craftingPolicies,
+            ResearchPathAuthority sharedAuthority) {
         if (catalog == null || researchSnapshot == null || config == null || playerData == null) {
             return BlueprintJournalSnapshot.EMPTY;
         }
         researchSnapshot = researchSnapshot.withDomainSettings(config.domainSettings());
+        // A catalog-only preview has no assignment data. A live publication
+        // with an empty assignment map cannot authorize any research.
+        boolean checkAssignments = progressionPolicies != null || sharedAuthority != null;
         progressionPolicies = progressionPolicies == null ? Map.of() : Map.copyOf(progressionPolicies);
         craftingPolicies = craftingPolicies == null ? Map.of() : Map.copyOf(craftingPolicies);
         if (!config.blueprintsEnabled() || !config.journalEnabled()) {
@@ -122,6 +142,13 @@ public final class BlueprintJournalBuilder {
                         exempt);
         boolean automaticWeaponAuthority = researchSnapshot
                 .usesAutomaticWeaponPlacement(config.activeProfileId());
+        ResearchPathAuthority authority = sharedAuthority;
+        if (authority == null) {
+            authority = config.requireEarlierResearch() ? ResearchPathAuthority.authored()
+                    : ResearchAuthorityResolver.resolve(researchSnapshot, config.activeProfileId(), catalog,
+                            entryPointReplacements, exempt, null, automaticPrerequisites)
+                            .forPurchases(config);
+        }
         List<Map.Entry<ResourceLocation, BlueprintData>> sortedCatalog =
                 new ArrayList<>(catalog.entrySet());
         sortedCatalog.sort(Map.Entry.comparingByKey(Comparator.comparing(ResourceLocation::toString)));
@@ -160,6 +187,7 @@ public final class BlueprintJournalBuilder {
                         playerData, structuralPolicies::get, exempt);
 
         List<BlueprintJournalEntry> entries = new ArrayList<>();
+        Map<String, Integer> archivedFragments = null;
         int learned = 0;
         int discovered = 0;
         int researchable = 0;
@@ -169,18 +197,30 @@ public final class BlueprintJournalBuilder {
             if (structuralPolicy == null) {
                 continue;
             }
-            BlueprintResearchPolicy policy = structuralPolicy.withPrerequisitesSatisfied(
-                    connectivity.requirementsSatisfied(structuralPolicy));
+            BlueprintResearchPolicy policy = authority.targetOnly()
+                    ? authority.purchasePolicy(structuralPolicy)
+                    : structuralPolicy.withPrerequisitesSatisfied(connectivity.requirementsSatisfied(structuralPolicy));
             if (!policy.journalEnabled() || !policy.visibility().appearsInJournal() || policy.blocked()) {
                 continue;
+            }
+            // An empty Journal needs no archive. A null snapshot means progress is unavailable.
+            if (entries.isEmpty()) {
+                archivedFragments = playerData.getArchivedBlueprintFragments();
+            }
+            var assignment = progressionPolicies.get(catalogEntry.getKey());
+            if (policy.researchEnabled() && (!policy.treeEnabled() || (checkAssignments && assignment == null))) {
+                // Keep disclosure, existing knowledge, recycling and crafting independent.
+                policy = policy.withRuntimePolicy(policy.journalEnabled(), policy.visibility(), false,
+                        policy.recyclingEnabled(), policy.allowUnlearnedRecycling(),
+                        policy.creativeBypassesCost(), policy.pointCap());
             }
             BlueprintJournalEntry entry = BlueprintJournalEntry.create(
                     entries.size(),
                     catalogEntry.getValue(),
                     policy,
-                    progressionPolicies.get(catalogEntry.getKey()),
+                    assignment,
                     craftingPolicies.get(catalogEntry.getKey()),
-                    archivedFragmentCount(playerData, catalogEntry.getKey()));
+                    archivedFragmentCount(archivedFragments, catalogEntry.getKey()));
             entries.add(entry);
             learned += policy.learned() ? 1 : 0;
             discovered += policy.discovered() ? 1 : 0;
@@ -220,9 +260,8 @@ public final class BlueprintJournalBuilder {
     }
 
     private static int archivedFragmentCount(
-            IPlayerRecipeData playerData,
+            Map<String, Integer> archived,
             ResourceLocation blueprintId) {
-        Map<String, Integer> archived = playerData.getArchivedBlueprintFragments();
         if (archived == null) {
             return -1;
         }

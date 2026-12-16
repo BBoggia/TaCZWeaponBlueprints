@@ -13,7 +13,7 @@ import net.minecraftforge.common.util.LazyOptional;
 
 public class PlayerRecipeDataProvider implements ICapabilitySerializable<CompoundTag> {
     private final IPlayerRecipeData backend = new PlayerRecipeData();
-    private final LazyOptional<IPlayerRecipeData> optionalData = LazyOptional.of(() -> backend);
+    private LazyOptional<IPlayerRecipeData> optionalData = LazyOptional.of(() -> backend);
 
     @NotNull
     @Override
@@ -32,6 +32,10 @@ public class PlayerRecipeDataProvider implements ICapabilitySerializable<Compoun
     }
 
     public void invalidate() {
-        optionalData.invalidate();
+        // Forge reuses this player and dispatcher after dimension travel. Retire
+        // existing handles, but let revived lookups reach the same saved data.
+        var previous = optionalData;
+        optionalData = LazyOptional.of(() -> backend);
+        previous.invalidate();
     }
 }

@@ -1,6 +1,8 @@
 package com.gamergaming.taczweaponblueprints.villager.stock;
 
 import com.gamergaming.taczweaponblueprints.TaCZWeaponBlueprints;
+import com.gamergaming.taczweaponblueprints.resource.WorkbenchIndexes;
+import com.gamergaming.taczweaponblueprints.resource.research.ResearchProfileStatus;
 import com.gamergaming.taczweaponblueprints.villager.trade.TradeDataManager;
 import com.gamergaming.taczweaponblueprints.resource.loot.BlueprintLootDataManager;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchDataManager;
@@ -21,17 +23,19 @@ public final class StockPublicationCoordinator {
             com.gamergaming.taczweaponblueprints.resource.award.ResearchPointAwardSnapshot awards,
             java.util.Optional<ResearchPointAwardDataManager.Failure> awardFailure) {}
     private static Committed committed;
-    private static void captureCommitted() {
+    private static void captureCommitted(MinecraftServer server) {
+        WorkbenchIndexes.commit(server.getRecipeManager());
         committed=new Committed(TradeDataManager.INSTANCE.publication(),BlueprintLootDataManager.INSTANCE.snapshot(),
                 BlueprintResearchDataManager.INSTANCE.snapshot(),ResearchPointAwardDataManager.INSTANCE.snapshot(),
                 ResearchPointAwardDataManager.INSTANCE.lastFailure());
     }
     private StockPublicationCoordinator() {}
     public static long beginReload(){return BARRIER.begin();}
+    public static StockReloadBarrier.Outcome reloadOutcome() { return BARRIER.outcome(); }
     public static boolean pending(){return BARRIER.pending();}
     public static void finished(MinecraftServer server,long attempt,Throwable failure){
         var completion=BARRIER.finish(attempt,failure!=null);
-        if(completion==StockReloadBarrier.Completion.COMMIT){captureCommitted();return;}
+        if(completion==StockReloadBarrier.Completion.COMMIT){captureCommitted(server);return;}
         if(completion!=StockReloadBarrier.Completion.RECOVER)return;
         long generation=BARRIER.generation();
         try {
@@ -39,6 +43,7 @@ public final class StockPublicationCoordinator {
             // already have changed on disk, and invalid active definitions may
             // deliberately retain a prior valid snapshot. Never rerun foreign listeners.
             var previous=java.util.Objects.requireNonNull(committed,"No committed resource snapshot");
+            WorkbenchIndexes.recover(server.getRecipeManager());
             TradeDataManager.INSTANCE.restoreAfterAbortedReload(previous.trades());
             BlueprintLootDataManager.INSTANCE.restoreAfterAbortedReload(previous.loot());
             BlueprintResearchDataManager.INSTANCE.restoreAfterAbortedReload(previous.research());
@@ -72,9 +77,9 @@ public final class StockPublicationCoordinator {
         // not this event, decides when these publications become committed.
         if(event.getPlayer()==null)BARRIER.initialized();
     }
-    @SubscribeEvent public static void starting(ServerAboutToStartEvent event){BARRIER.reset(true);committed=null;}
-    @SubscribeEvent public static void started(ServerStartedEvent event){captureCommitted();BARRIER.initialized();}
+    @SubscribeEvent public static void starting(ServerAboutToStartEvent event){BARRIER.reset(true);ResearchProfileStatus.clearHistory();committed=null;WorkbenchIndexes.clear();}
+    @SubscribeEvent public static void started(ServerStartedEvent event){ResearchProfileStatus.recordSelection();captureCommitted(event.getServer());BARRIER.initialized();}
     /** Called at server tick END, after every completion/resource/recipe handler has returned. */
     public static void settle(){BARRIER.settle();}
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event){BARRIER.reset(false);committed=null;StockCatalog.clear();}
+    @SubscribeEvent public static void stopped(ServerStoppedEvent event){BARRIER.reset(false);ResearchProfileStatus.clearHistory();committed=null;WorkbenchIndexes.clear();StockCatalog.clear();}
 }

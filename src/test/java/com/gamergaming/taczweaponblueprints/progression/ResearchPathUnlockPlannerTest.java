@@ -2507,6 +2507,123 @@ class ResearchPathUnlockPlannerTest {
         assertFalse(result.successful()); assertEquals(before, data.serializeNBT()); assertEquals(5, input.stacks.get(0).getCount());
     }
 
+    @Test
+    void optionalResearchChargesOnlyTheTargetAndRestoresTheOriginalRoute() {
+        var normal = fingerprintContext(1, 1, 1);
+        var optional = normal.progressionConfig().withEarlierResearch(false);
+        var context = new ResearchRouteFingerprint.Context(1, 1, 1, optional, normal.accessConfig());
+        var authority = ResearchPathAuthority.authored().forPurchases(optional);
+        for (boolean physical : List.of(false, true)) {
+            var data = data(100);
+            var policies = policies(data, spec(C, 5, ResearchRequirements.EMPTY),
+                    spec(A, 10, legacy(C)), spec(B, 20, legacy(C)),
+                    spec(TARGET, 3, and(A, B), false, paper(2)));
+            var input = new TestInput(List.of(new ItemStack(Items.PAPER, 2), new ItemStack(Items.IRON_INGOT, 3)));
+            while (input.stacks.size() < 36) input.stacks.add(ItemStack.EMPTY);
+            if (physical) input.currency = ResearchCurrencyPolicy.physical(id("minecraft:iron_ingot"), 1);
+            var required = plan(data, policies, TARGET);
+            assertEquals(38, required.pointCost());
+            assertEquals(4, required.unlockCount());
+            var preview = ResearchRouteEvaluationService.evaluate(new ResearchRouteEvaluationService.Request(
+                    TARGET, data, policies.get(TARGET), policies::get, ignored -> false, authority,
+                    context, ResearchPathUnlockPlannerTest::learningTarget, input.stacks(), false, true, true)).orElseThrow();
+            assertTrue(preview.ready());
+            assertEquals(3, preview.pointCost());
+            assertEquals(List.of(TARGET), ids(preview.path().orElseThrow()));
+            assertTrue(preview.path().orElseThrow().solution().selectedRequirements().isEmpty());
+            assertEquals(2, preview.requirements().get(0).count());
+            assertEquals(required, plan(data, policies, TARGET));
+            var result = BlueprintResearchService.researchPath(TARGET, data, policies::get,
+                    ResearchPathUnlockPlannerTest::learningTarget, input, false, true, ignored -> false, authority);
+            assertTrue(result.successful(), result.toString());
+            assertEquals(preview.pointCost(), result.spentPoints());
+            assertEquals(physical ? 100 : 97, data.getResearchPoints());
+            assertTrue(input.stacks.get(0).isEmpty());
+            assertEquals(physical ? 0 : 3, input.stacks.get(1).getCount());
+            assertEquals(Set.of(TARGET.toString()), Set.copyOf(data.getLearnedBlueprints()));
+            var replay = BlueprintResearchService.researchPath(TARGET, data, policies::get,
+                    ResearchPathUnlockPlannerTest::learningTarget, input, false, true, ignored -> false, authority);
+            assertFalse(replay.successful());
+            var later = id("test:later");
+            var restored = policies(data, spec(C, 5, ResearchRequirements.EMPTY),
+                    spec(A, 10, legacy(C)), spec(B, 20, legacy(C)), spec(TARGET, 3, and(A, B)),
+                    spec(later, 1, legacy(TARGET)));
+            var repair = plan(data, restored, later);
+            assertEquals(36, repair.pointCost());
+            assertFalse(ids(repair).contains(TARGET));
+            assertTrue(data.hasBlueprint(TARGET.toString()));
+        }
+    }
+
+    @Test
+    void optionalResearchValidatesAutomaticEvidenceAndTargetEligibilityBeforeSkipping() {
+        var config = fingerprintContext(1, 1, 1).progressionConfig().withEarlierResearch(false);
+        var data = data(100);
+        var policies = policies(data, spec(TARGET, 4, grouped(anyOf(A, B), legacy(C))));
+        var unavailable = ResearchPathAuthority.automaticUnavailable(Set.of(TARGET)).forPurchases(config);
+        var mismatch = ResearchPathAuthority.automaticReady(Set.of(TARGET), Map.of(TARGET,
+                ResearchPathAuthority.NodeExpectation.requirements(List.of(Set.of(A))))).forPurchases(config);
+        var missing = ResearchPathAuthority.automaticReady(Set.of(TARGET), Map.of()).forPurchases(config);
+        for (var rejected : List.of(unavailable, mismatch, missing)) {
+            assertFalse(ResearchPathUnlockPlanner.plan(TARGET, data, policies::get, ignored -> false,
+                    false, null, rejected).successful());
+            assertFalse(rejected.purchasePolicy(policies.get(TARGET)).researchable());
+        }
+        var allowed = ResearchPathAuthority.automaticReady(Set.of(TARGET), Map.of(TARGET,
+                ResearchPathAuthority.NodeExpectation.requirements(List.of(Set.of(A, B), Set.of(C))))).forPurchases(config);
+        var plan = ResearchPathUnlockPlanner.plan(TARGET, data, policies::get, ignored -> false,
+                false, null, allowed, TARGET::equals).plan().orElseThrow();
+        assertEquals(List.of(TARGET), ids(plan));
+        assertTrue(allowed.purchasePolicy(policies.get(TARGET)).researchable());
+        assertFalse(policies.get(TARGET).prerequisitesSatisfied());
+        assertFalse(ResearchPathUnlockPlanner.plan(TARGET, data, policies::get, TARGET::equals, false, null, allowed).successful());
+        assertFalse(ResearchPathUnlockPlanner.plan(TARGET, data, policies::get, ignored -> false,
+                false, null, allowed, ignored -> false).successful());
+        var hidden = policies.get(TARGET).withRuntimePolicy(true, JournalVisibility.HIDDEN, true, true, false, false, 100);
+        assertFalse(ResearchPathUnlockPlanner.plan(TARGET, data, ignored -> hidden, ignored -> false,
+                false, null, allowed).successful());
+        assertFalse(ResearchPathUnlockPlanner.plan(TARGET, data, ignored -> hidden, ignored -> false,
+                true, null, allowed).successful());
+    }
+
+    @Test
+    void optionalResearchNeverSpendsOnInsufficientTargetMaterialsOrBalance() {
+        var authority = ResearchPathAuthority.authored().forPurchases(
+                fingerprintContext(1, 1, 1).progressionConfig().withEarlierResearch(false));
+        for (int points : List.of(2, 3)) {
+            var data = data(points);
+            var policies = policies(data, spec(TARGET, 3, legacy(A), false, paper(2)));
+            var input = new TestInput(List.of(new ItemStack(Items.PAPER, 1)));
+            var before = data.serializeNBT().copy();
+            var result = BlueprintResearchService.researchPath(TARGET, data, policies::get,
+                    ResearchPathUnlockPlannerTest::learningTarget, input, false, true, ignored -> false, authority);
+            assertFalse(result.successful());
+            assertEquals(before, data.serializeNBT());
+            assertEquals(1, input.stacks.get(0).getCount());
+        }
+    }
+
+    @Test
+    void togglingPrerequisitesInvalidatesEvenAnUnchangedRootQuoteInBothModes() {
+        var data = data(100);
+        var p = policies(data, spec(TARGET, 4, ResearchRequirements.EMPTY));
+        var normal = fingerprintContext(1, 1, 1);
+        var optional = new ResearchRouteFingerprint.Context(1, 1, 1,
+                normal.progressionConfig().withEarlierResearch(false), normal.accessConfig());
+        for (boolean direct : List.of(false, true)) {
+            var quotes = new ArrayList<ResearchRouteFingerprint>();
+            for (var c : List.of(normal, optional)) {
+                var proof = ResearchPathAuthority.authored().forPurchases(c.progressionConfig());
+                var preview = ResearchRouteEvaluationService.evaluate(new ResearchRouteEvaluationService.Request(
+                        TARGET, data, p.get(TARGET), p::get, ignored -> false, proof, c,
+                        ResearchPathUnlockPlannerTest::learningTarget, List.of(), false, direct, true)).orElseThrow();
+                assertEquals(4, preview.pointCost());
+                quotes.add(preview.routeFingerprint().orElseThrow());
+            }
+            assertNotEquals(quotes.get(0), quotes.get(1));
+        }
+    }
+
     private static final class TestInput implements BlueprintResearchService.ResearchInput {
         private ResearchCurrencyPolicy currency = ResearchCurrencyPolicy.banked(1_000_000_000, 1);
         @Override public ResearchCurrencyPolicy currencyPolicy() { return currency; }

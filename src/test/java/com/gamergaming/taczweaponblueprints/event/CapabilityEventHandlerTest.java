@@ -2,6 +2,7 @@ package com.gamergaming.taczweaponblueprints.event;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.Set;
 import java.util.Map;
@@ -10,17 +11,44 @@ import com.gamergaming.taczweaponblueprints.capabilities.PlayerRecipeData;
 import com.gamergaming.taczweaponblueprints.capabilities.ResearchPointAwardLedger.ClaimKey;
 import com.gamergaming.taczweaponblueprints.capabilities.ResearchPointAwardLedger.Mutation;
 import com.gamergaming.taczweaponblueprints.capabilities.PlayerProgressValueMutation;
+import com.gamergaming.taczweaponblueprints.capabilities.PlayerRecipeDataProvider;
+import com.gamergaming.taczweaponblueprints.capabilities.IPlayerRecipeData;
+import net.minecraftforge.common.util.LazyOptional;
 import org.junit.jupiter.api.Test;
 
 class CapabilityEventHandlerTest {
+    // Plain JUnit lacks Forge's CapabilityToken transformer. Inspect the handle
+    // returned by this provider without initializing ModCapabilities.
+    private static LazyOptional<?> handleOf(PlayerRecipeDataProvider provider) throws ReflectiveOperationException {
+        var field = PlayerRecipeDataProvider.class.getDeclaredField("optionalData");
+        field.setAccessible(true);
+        return (LazyOptional<?>) field.get(provider);
+    }
+
+    @Test
+    void repeatedDimensionTransfersRetireHandlesButKeepLiveProgress() throws Exception {
+        var provider = new PlayerRecipeDataProvider();
+        var data = (IPlayerRecipeData) handleOf(provider).resolve().orElseThrow();
+        data.addBlueprint("test:learned");
+        data.addRecipe("test:recipe");
+        data.applyArchivedFragmentMutation(PlayerProgressValueMutation.Request.commit("test:target", 0, 4));
+        for (int hop = 1; hop <= 6; hop++) {
+            data.setResearchPoints(hop);
+            var saved = provider.serializeNBT();
+            var old = handleOf(provider);
+            provider.invalidate();
+            var current = handleOf(provider);
+            assertSame(data, current.resolve().orElseThrow());
+            assertFalse(old.isPresent());
+            assertEquals(saved, provider.serializeNBT());
+        }
+    }
+
     @Test
     void cloneCanReadSerializedProgressAfterProviderHandleWasInvalidated() throws Exception {
-        var provider = new com.gamergaming.taczweaponblueprints.capabilities.PlayerRecipeDataProvider();
-        // Plain JUnit does not run Forge's CapabilityToken bytecode transformer.
-        // Inspect the actual provider handle without initializing ModCapabilities.
-        var field = provider.getClass().getDeclaredField("optionalData"); field.setAccessible(true);
-        var handle = (net.minecraftforge.common.util.LazyOptional<?>)field.get(provider);
-        var original = (com.gamergaming.taczweaponblueprints.capabilities.IPlayerRecipeData)handle.resolve().orElseThrow();
+        var provider = new PlayerRecipeDataProvider();
+        var handle = handleOf(provider);
+        var original = (IPlayerRecipeData) handle.resolve().orElseThrow();
         original.setResearchPoints(137); original.addBlueprint("tacz:ak47");
         original.applyArchivedFragmentMutation(PlayerProgressValueMutation.Request.commit("tacz:m4a1", 0, 4));
         provider.invalidate();

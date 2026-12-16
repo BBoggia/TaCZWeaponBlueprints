@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.gamergaming.taczweaponblueprints.TaCZWeaponBlueprints;
 import com.gamergaming.taczweaponblueprints.client.BlueprintRecipeFilter;
 import com.gamergaming.taczweaponblueprints.client.ClientCraftingAccessState;
+import com.gamergaming.taczweaponblueprints.client.CraftingFeedback;
 import com.gamergaming.taczweaponblueprints.client.IBlueprintRecipeScreen;
 import com.gamergaming.taczweaponblueprints.client.MagazineWorkbenchTabs;
 import com.gamergaming.taczweaponblueprints.init.ModCapabilities;
@@ -93,6 +94,21 @@ public abstract class GunSmithTableScreenMixin
     private List<ResourceLocation> selectedRecipeList;
 
     @Shadow(remap = false)
+    private com.tacz.guns.client.gui.components.GunPackList filterList;
+
+    @Shadow(remap = false)
+    private List<net.minecraft.util.FormattedCharSequence> emptyByHandFilterMessage;
+
+    @Unique
+    private boolean taczweaponblueprints$filtersActive;
+
+    @Unique
+    private final CraftingFeedback.Wait taczweaponblueprints$accessWait = new CraftingFeedback.Wait();
+
+    @Unique
+    private boolean taczweaponblueprints$accessTimedOut;
+
+    @Shadow(remap = false)
     private GunSmithTableRecipe selectedRecipe;
 
     @Shadow(remap = false)
@@ -103,7 +119,46 @@ public abstract class GunSmithTableScreenMixin
             index = 6, require = 1, allow = 1)
     private Map<ResourceLocation, List<ResourceLocation>> taczweaponblueprints$magazineNamespace(
             Map<ResourceLocation, List<ResourceLocation>> recipes) {
-        return MagazineWorkbenchTabs.namespaceScaffold(this.menu.getBlockId(), recipes);
+        var sources = MagazineWorkbenchTabs.namespaceScaffold(this.menu.getBlockId(), recipes);
+        this.taczweaponblueprints$packNamespaces = taczweaponblueprints$namespaces(sources);
+        return sources;
+    }
+
+    @Unique
+    private static Set<String> taczweaponblueprints$namespaces(Map<ResourceLocation, List<ResourceLocation>> sources) {
+        return sources.values().stream().flatMap(List::stream)
+                .map(ResourceLocation::getNamespace).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    @Unique
+    private Set<String> taczweaponblueprints$packNamespaces = Set.of();
+
+    @Unique
+    private boolean taczweaponblueprints$packRefreshQueued;
+
+    @Shadow(remap = false)
+    private void classifyRecipes() {
+        throw new AssertionError();
+    }
+
+    @Override
+    public void taczweaponblueprints$recipesReloaded() {
+        this.taczweaponblueprints$packRefreshQueued = true;
+        taczweaponblueprints$refreshRecipes();
+    }
+
+    @Unique
+    private void taczweaponblueprints$refreshPackChoices() {
+        // TaCZ populates its pack checkboxes only on first init. Classify as on
+        // first open, before a stale namespace selection can hide a new pack.
+        var previous = this.filterList;
+        this.filterList = null;
+        classifyRecipes();
+        var sources = MagazineWorkbenchTabs.namespaceScaffold(this.menu.getBlockId(), this.recipes);
+        if (this.taczweaponblueprints$packNamespaces.equals(taczweaponblueprints$namespaces(sources))) {
+            this.filterList = previous;
+        }
+        // Otherwise init builds a fresh filter from the current native recipes.
     }
 
     @Dynamic("TaCZ 1.2.0 classifyRecipes block-index callback")
@@ -139,6 +194,8 @@ public abstract class GunSmithTableScreenMixin
                 this.menu.containerId, this.menu);
         this.taczweaponblueprints$lastCraftingAccessRevision = access.revision();
         taczweaponblueprints$logRecipeDiagnostics(access, enabled, learnedRecipes);
+        this.taczweaponblueprints$filtersActive = filterList != null && CraftingFeedback.filtersActive(
+                filterList.getSearchText(), filterList.namespaceList(), this.taczweaponblueprints$packNamespaces);
         BlueprintRecipeFilter.Result filtered = BlueprintRecipeFilter.filterForCraftingAccessState(
                 this.recipes,
                 this.recipeKeys,
@@ -260,10 +317,12 @@ public abstract class GunSmithTableScreenMixin
             CallbackInfo ci) {
         boolean enabled = ModConfigs.BLUEPRINT.enableBlueprints.get();
         Set<String> learnedRecipes = taczweaponblueprints$getLearnedRecipes();
-        long accessRevision = ClientCraftingAccessState.snapshot(
-                menu.containerId, menu).revision();
+        var access = ClientCraftingAccessState.snapshot(menu.containerId, menu);
+        long accessRevision = access.revision();
+        long now = System.nanoTime();
+        taczweaponblueprints$accessTimedOut = taczweaponblueprints$accessWait.timedOut(access, enabled, now);
         long retryRequestId = ClientCraftingAccessState.retryRequestIfTimedOut(
-                menu.containerId, menu, System.nanoTime());
+                menu.containerId, menu, now);
         if (retryRequestId > 0L) {
             NetworkHandler.INSTANCE.sendToServer(
                     new CraftingAccessRequestPacket(menu.containerId, retryRequestId));
@@ -285,6 +344,10 @@ public abstract class GunSmithTableScreenMixin
         this.taczweaponblueprints$recipeRefreshQueued = false;
         this.taczweaponblueprints$rebuildingRecipes = true;
         try {
+            if (this.taczweaponblueprints$packRefreshQueued) {
+                this.taczweaponblueprints$packRefreshQueued = false;
+                taczweaponblueprints$refreshPackChoices();
+            }
             this.rebuildWidgets();
         } finally {
             this.taczweaponblueprints$rebuildingRecipes = false;
@@ -310,61 +373,42 @@ public abstract class GunSmithTableScreenMixin
             float partialTick,
             CallbackInfo ci) {
         if (this.selectedRecipeList == null || this.selectedRecipeList.isEmpty()) {
+            // TaCZ already shows a message and a working clear button for the held-item filter.
+            if (!emptyByHandFilterMessage.isEmpty()) return;
             int xPos = ((IAbstractContainerScreenAccessor) this).getLeftPos() + 191;
-            int yPos = ((IAbstractContainerScreenAccessor) this).getTopPos() + 105;
+            int yPos = ((IAbstractContainerScreenAccessor) this).getTopPos() + 116;
             Font font = Minecraft.getInstance().font;
             ClientCraftingAccessState.Snapshot access = ClientCraftingAccessState.snapshot(
                     menu.containerId, menu);
             boolean enabled = ModConfigs.BLUEPRINT.enableBlueprints.get();
             LocalPlayer player = Minecraft.getInstance().player;
-            boolean heldGunMagazines = com.gamergaming.taczweaponblueprints.compat.magazines
+            boolean heldGunMagazines = access.availableForMode(enabled)
+                    && com.gamergaming.taczweaponblueprints.compat.magazines
                     .MagazineCraftingAccess.AMMO_WORKBENCH.equals(this.menu.getBlockId())
                     && MagazineWorkbenchTabs.supported(this.menu.getBlockId()) && player != null
                     && player.getMainHandItem().getItem() instanceof com.tacz.guns.api.item.IGun;
-            graphics.drawCenteredString(
-                    font,
-                    Component.translatable(heldGunMagazines && access.availableForMode(enabled)
-                            ? "gui.taczweaponblueprints.gun_smith_table.no_compatible_magazines"
-                            : taczweaponblueprints$emptyStateKey(access, enabled)),
-                    xPos,
-                    yPos,
-                    0xFF5555);
-            if (access.availableForMode(enabled)) {
-                graphics.drawCenteredString(
-                        font,
-                        Component.translatable(
-                                heldGunMagazines ? enabled
-                                        ? "gui.taczweaponblueprints.gun_smith_table.magazine_access_hint"
-                                        : "gui.taczweaponblueprints.gun_smith_table.magazine_filter_hint"
-                                        : "gui.taczweaponblueprints.gun_smith_table.access_hint"),
-                        xPos,
-                        yPos + font.lineHeight,
-                        0xFF5555);
+            CraftingFeedback feedback = CraftingFeedback.forEmptyList(
+                    access, enabled, taczweaponblueprints$filtersActive, heldGunMagazines,
+                    taczweaponblueprints$accessTimedOut);
+            // The native recipe well is 96 x 103 GUI pixels. Leave a margin around the text.
+            var reason = font.split(Component.translatable(feedback.reasonKey()), 88);
+            var advice = font.split(Component.translatable(feedback.adviceKey()), 88);
+            int lineHeight = font.lineHeight + 1;
+            int textHeight = (reason.size() + advice.size()) * lineHeight + 4;
+            int y = yPos - Math.min(46, textHeight / 2);
+            graphics.fill(xPos - 48, yPos - 51, xPos + 48, yPos + 51, 0xFF20282E);
+            for (var line : reason) {
+                if (y + font.lineHeight > yPos + 49) return;
+                graphics.drawString(font, line, xPos - font.width(line) / 2, y, 0xFFFFDA81, false);
+                y += lineHeight;
+            }
+            y += 4;
+            for (var line : advice) {
+                if (y + font.lineHeight > yPos + 49) return;
+                graphics.drawString(font, line, xPos - font.width(line) / 2, y, 0xFFE4EDF1, false);
+                y += lineHeight;
             }
         }
-    }
-
-    @Unique
-    private static String taczweaponblueprints$emptyStateKey(
-            ClientCraftingAccessState.Snapshot access,
-            boolean blueprintsEnabled) {
-        if (!access.receivedForMode(blueprintsEnabled)) {
-            return "gui.taczweaponblueprints.gun_smith_table.checking_access";
-        }
-        return switch (access.status()) {
-            case ALLOWED -> "gui.taczweaponblueprints.gun_smith_table.no_accessible_recipes";
-            case WORKBENCH_TIER_REQUIRED ->
-                    "gui.taczweaponblueprints.gun_smith_table.workbench_tier_required";
-            case PROGRESSION_GATE_REQUIRED ->
-                    "gui.taczweaponblueprints.gun_smith_table.progression_gate_required";
-            case CRAFTING_DISABLED ->
-                    "gui.taczweaponblueprints.gun_smith_table.crafting_disabled";
-            case INVALID_WORKSTATION ->
-                    "gui.taczweaponblueprints.gun_smith_table.invalid_workstation";
-            case CRAFTING_POLICY_MISSING, POLICY_UNAVAILABLE, INVALID_REQUEST,
-                    UNKNOWN_RECIPE, RECIPE_NOT_LEARNED ->
-                    "gui.taczweaponblueprints.gun_smith_table.access_unavailable";
-        };
     }
 
     @Inject(method = "getSelectedRecipe", at = @At("HEAD"), cancellable = true, remap = false)

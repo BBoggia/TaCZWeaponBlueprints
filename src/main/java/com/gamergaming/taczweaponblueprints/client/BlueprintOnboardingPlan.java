@@ -48,6 +48,13 @@ public record BlueprintOnboardingPlan(List<Step> steps, List<HelpEntry> earningH
                 stableHelp.entries());
     }
 
+    /** The Journal key can still open this guide when portable research is switched off. */
+    public static BlueprintOnboardingPlan researchDisabled() {
+        return new BlueprintOnboardingPlan(List.of(
+                new Step("journal", State.COMPLETE),
+                new Step("research_off", State.OPTIONAL)), List.of());
+    }
+
     public record Step(String key, State state) {
         public Step {
             if (key == null || key.isBlank() || state == null) {

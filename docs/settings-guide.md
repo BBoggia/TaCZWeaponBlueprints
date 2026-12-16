@@ -17,7 +17,7 @@ saves these shared settings locally; Personal Settings is a separate file.
 | Research Purchases | Choose currency/material costs and whether research learns a recipe or creates a blueprint. |
 | Currency and Rewards | Choose physical Scrap or banked RP, loot supply, and gameplay rewards. |
 | Research Data | Choose Data results and whether learned or undiscovered weapons can be targets. |
-| Research Progression | Choose Research Bench tier rules and the result of ordinary fragment sets. |
+| Research Progression | Choose whether to require earlier research, set Research Bench tier rules and choose what a complete fragment set gives players. |
 | Crafting Access | Choose Workbench level rules for ammo and attachments. |
 | Blueprint Analyzer | Choose duplicate-blueprint recycling and the actions offered for found weapons. |
 | Starting Access | Grant starting blueprints or allow selected recipes without learning them. |
@@ -30,6 +30,12 @@ saves these shared settings locally; Personal Settings is a separate file.
 The advanced sections start collapsed. Personal Settings keeps legacy layout
 controls in their own collapsed section because they do not affect the current
 Tech Tree. Restore Tree Appearance resets lane grouping and saved legacy layout values.
+
+**Require earlier research** starts on in **Server Settings → Research Progression**.
+Turn it off to buy a blueprint without paying for or learning earlier ones.
+The Research Bench and Portable Research still check the selected blueprint's
+own requirements. For example, a Tier 2 purchase still needs a suitable bench
+when bench tiers apply. Switching back keeps everything already learned.
 
 ## Enter values in familiar units
 

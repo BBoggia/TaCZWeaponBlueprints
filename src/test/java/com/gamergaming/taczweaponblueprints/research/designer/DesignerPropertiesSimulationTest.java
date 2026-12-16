@@ -2,6 +2,8 @@ package com.gamergaming.taczweaponblueprints.research.designer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
+import com.gamergaming.taczweaponblueprints.capabilities.PlayerRecipeData;
+import com.gamergaming.taczweaponblueprints.journal.BlueprintJournalBuilder;
 import com.google.gson.*;
 import org.junit.jupiter.api.Test;
 import com.gamergaming.taczweaponblueprints.resource.research.*;
@@ -14,9 +16,12 @@ class DesignerPropertiesSimulationTest {
     Fixture fixture(String name){return fixture(name,false);}
     Fixture fixture(String name,boolean creativeBypass){return fixture(name,creativeBypass,true);}
     Fixture fixture(String name,boolean creativeBypass,boolean discoveryTracking){
+        return fixture(name,creativeBypass,discoveryTracking,true);
+    }
+    Fixture fixture(String name,boolean creativeBypass,boolean discoveryTracking,boolean earlier){
         var f=ResearchDesignerContractTest.named(name);var original=ResearchDesignerContractTest.compileFixture(ResearchDesignerContractTest.project(f),f);
         var config=new com.gamergaming.taczweaponblueprints.compat.fzzy_config.BlueprintConfig();
-        var configJson=DesignerValues.evidence(config.progressionSnapshot()).getAsJsonObject();configJson.addProperty("creativeBypassesResearchCost",creativeBypass);configJson.addProperty("discoveryTrackingEnabled",discoveryTracking);var progressionConfig=(BlueprintProgressionConfigSnapshot)DesignerCapturedSettings.read(BlueprintProgressionConfigSnapshot.class,configJson);
+        var configJson=DesignerValues.evidence(config.progressionSnapshot()).getAsJsonObject();configJson.addProperty("requireEarlierResearch",earlier);configJson.addProperty("creativeBypassesResearchCost",creativeBypass);configJson.addProperty("discoveryTrackingEnabled",discoveryTracking);var progressionConfig=(BlueprintProgressionConfigSnapshot)DesignerCapturedSettings.read(BlueprintProgressionConfigSnapshot.class,configJson);
         var policies=BlueprintProgressionPolicyResolver.resolve(original.snapshot(),original.catalog(),1,1,Map.of(),config.researchFeatureSnapshot());
         var settings=new JsonObject();var effective=new JsonObject();effective.add("progression",DesignerValues.evidence(progressionConfig));effective.add("features",DesignerValues.evidence(config.researchFeatureSnapshot()));settings.add("effective",effective);
         var dependencies=new JsonObject();dependencies.add("mods",new JsonObject());var facts=new JsonObject();facts.add("items",new JsonObject());facts.add("item_tags",new JsonObject());facts.getAsJsonObject("items").addProperty("taczweaponblueprints:scrap",64);facts.getAsJsonObject("items").addProperty("minecraft:iron_ingot",64);
@@ -45,4 +50,91 @@ class DesignerPropertiesSimulationTest {
     @Test void insufficientBenchTierBlocksOtherwiseFundedResearch(){var f=fixture("single");var n=f.project.draft().nodes().get(0);var p=DesignerResearchProperties.change(f.project,n.id(),DesignerResearchProperties.Field.BENCH,Optional.of(new JsonPrimitive("tier_3"))).result();var candidate=DesignerResearchProperties.evaluate(p,f.context);var supplied=funded(f,TreeResearchResultMode.DIRECT_LEARN,Set.of());var s=new DesignerSimulation.State(supplied.learned(),supplied.discovered(),supplied.exempt(),supplied.inventory(),0,1,false,supplied.resultMode(),List.of());var r=DesignerSimulation.evaluate(candidate,f.context,s,Optional.of(new ResourceLocation(n.blueprintId().orElseThrow())));assertFalse(r.ready());assertTrue(r.checks().stream().anyMatch(v->v.contains("Research Bench 3")));}
     @Test void bankedAffordabilityStillRequiresMaterials(){var quote=new ResearchPathUnlockPlanner.RouteQuote(5,List.of(new ResearchIngredientPlanner.Requirement(List.of(new ResourceLocation("minecraft:iron_ingot")),Optional.empty(),2)),false);assertTrue(ResearchDesignerPreview.allocateQuote(quote,ResearchCurrencyPolicy.banked(100,1),4,List.of()).isEmpty());var partial=ResearchDesignerPreview.allocateQuote(quote,ResearchCurrencyPolicy.banked(100,1),5,List.of(new ResearchIngredientPlanner.SlotFact(new ResourceLocation("minecraft:iron_ingot"),1,Set.of())));assertFalse(partial.orElseThrow().complete());}
     @Test void physicalOutputRespectsDisabledDiscoveryTracking(){var f=fixture("single",false,false);var supplied=funded(f,TreeResearchResultMode.CREATE_BLUEPRINT,Set.of());var s=new DesignerSimulation.State(Set.of(),Set.of(),Set.of(),supplied.inventory(),0,3,false,TreeResearchResultMode.CREATE_BLUEPRINT,List.of());var r=DesignerSimulation.evaluate(f.candidate,f.context,s,Optional.of(f.context.catalog().keySet().iterator().next()));assertTrue(r.ready(),r.checks().toString());var after=DesignerSimulation.unlock(r,DesignerCapturedSettings.progression(f.context.capture(),f.candidate.profile()).currencyPolicy());assertEquals(1,after.outputs().size());assertTrue(after.discovered().isEmpty());assertTrue(after.learned().isEmpty());}
+
+    @Test void olderCapturedSettingsDefaultToRequiredAndRejectMalformedFlags() {
+        var f = fixture("single");
+        var json = f.context.capture().json().getAsJsonObject("settings").getAsJsonObject("effective")
+                .getAsJsonObject("progression").deepCopy();
+        assertTrue(json.remove("requireEarlierResearch").getAsBoolean());
+        var legacy = (BlueprintProgressionConfigSnapshot) DesignerCapturedSettings.read(BlueprintProgressionConfigSnapshot.class, json);
+        assertTrue(legacy.requireEarlierResearch());
+        json.addProperty("requireEarlierResearch", "false");
+        assertThrows(IllegalArgumentException.class, () -> DesignerCapturedSettings.read(BlueprintProgressionConfigSnapshot.class, json));
+    }
+
+    @Test void optionalPurchasesKeepAuthoredStructureAndGiveOnlyTheChosenResult() {
+        var f = fixture("inclusive_or", false, true, false);
+        var target = ResearchDesignerContractTest.id("designer_fixture:end");
+        var settings = DesignerCapturedSettings.progression(f.context.capture(), f.candidate.profile());
+        assertFalse(settings.requireEarlierResearch());
+        var knowledge = new com.gamergaming.taczweaponblueprints.capabilities.PlayerRecipeData();
+        f.context.catalog().keySet().forEach(id -> knowledge.discoverBlueprint(id.toString()));
+        var authored = ResearchDesignerPreview.evaluate(f.candidate, f.context.catalog(), new ResearchDesignerPreview.Scenario(
+                settings.withEarlierResearch(true), DesignerCapturedSettings.features(f.context.capture()), knowledge,
+                f.context::blocked, f.context::exempt, Optional.of(target), false));
+        assertTrue(authored.route().orElseThrow().plan().orElseThrow().unlockCount() > 1);
+        assertEquals(2, authored.tree().graph().requirementGroupsOf(target).size());
+        var journal = com.gamergaming.taczweaponblueprints.journal.BlueprintJournalBuilder.build(
+                f.context.catalog(), f.candidate.snapshot(), settings, knowledge, f.context::blocked);
+        var entry = journal.entries().stream().filter(e -> e.blueprintId().filter(target::equals).isPresent()).findFirst().orElseThrow();
+        assertEquals(0, entry.prerequisiteCount());
+        assertTrue(entry.researchable());
+        for (var mode : TreeResearchResultMode.values()) {
+            var result = DesignerSimulation.evaluate(f.candidate, f.context, funded(f,mode,Set.of()), Optional.of(target));
+            assertTrue(result.ready(), result.checks().toString());
+            assertEquals(List.of(target), result.unlocks());
+            assertEquals(authored.policies().get(target).researchCost().points(), result.quote().orElseThrow().pointCost());
+            assertEquals(authored.tree().techTree(), result.evaluation().tree().techTree());
+            assertTrue(result.evaluation().tree().graph().requirementGroups().isEmpty());
+            assertTrue(result.evaluation().tree().graph().edges().isEmpty());
+            var after = DesignerSimulation.unlock(result, settings.currencyPolicy());
+            assertEquals(mode.learnsDirectly() ? Set.of(target.toString()) : Set.of(), after.learned());
+            assertEquals(mode.learnsDirectly() ? List.of() : List.of(target.toString()), after.outputs());
+        }
+    }
+
+    @Test void journalResearchFollowsRemovalAndRestorationInTheActiveTree() {
+        for (boolean earlier : List.of(false, true)) {
+            var f = fixture("inclusive_or", false, true, earlier);
+            var target = ResearchDesignerContractTest.id("designer_fixture:end");
+            var id = f.project().draft().nodes().stream()
+                    .filter(n -> n.blueprintId().orElse("").equals(target.toString())).findFirst().orElseThrow().id();
+            var draft = f.project().json();
+            assertTrue(draft.getAsJsonObject("draft").getAsJsonArray("nodes").asList()
+                    .removeIf(n -> n.getAsJsonObject().get("id").getAsString().equals(id)));
+            var without = DesignerResearchProperties.evaluate(ResearchDesignerProject.fromJson(draft), f.context());
+            var data = new PlayerRecipeData();
+            f.context().catalog().keySet().forEach(k -> {
+                data.discoverBlueprint(k.toString());
+                if (!k.equals(target)) data.addBlueprint(k.toString());
+            });
+            for (var candidate : List.of(without, f.candidate())) {
+                boolean included = candidate == f.candidate();
+                var settings = DesignerCapturedSettings.progression(f.context().capture(), candidate.profile());
+                var simulation = DesignerSimulation.evaluate(candidate, f.context(),
+                        funded(f, TreeResearchResultMode.DIRECT_LEARN, Set.of()), Optional.of(target));
+                var assignments = simulation.evaluation().progression().policiesByProfile().get(candidate.profile());
+                assertEquals(included, assignments.containsKey(target));
+                assertEquals(included, simulation.evaluation().tree().graph().node(target).isPresent());
+                if (!included) assertFalse(simulation.ready());
+                var journal = BlueprintJournalBuilder.build(f.context().catalog(), candidate.snapshot(), settings,
+                        data, f.context()::blocked, f.context()::exempt, null, assignments, Map.of());
+                var entry = journal.entries().stream().filter(e -> e.blueprintId().filter(target::equals).isPresent())
+                        .findFirst().orElseThrow();
+                assertTrue(entry.discovered());
+                assertEquals(included, entry.researchable());
+                assertEquals(included ? 1 : 0, journal.researchableCount());
+                if (!included) {
+                    assertEquals(0, entry.researchPointCost());
+                    assertFalse(entry.canAffordPoints());
+                }
+            }
+            var settings = DesignerCapturedSettings.progression(f.context().capture(), f.candidate().profile());
+            var empty = BlueprintJournalBuilder.build(f.context().catalog(), f.candidate().snapshot(), settings,
+                    data, f.context()::blocked, f.context()::exempt, null, Map.of(), Map.of(), ResearchPathAuthority.authored());
+            assertEquals(0, empty.researchableCount());
+            assertEquals(f.context().catalog().size() - 1, empty.learnedCount());
+            assertTrue(empty.entries().stream().noneMatch(e -> e.researchable() || e.researchPointCost() > 0));
+        }
+    }
 }

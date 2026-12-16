@@ -451,9 +451,12 @@ research rule may overlay individual fields:
 }
 ```
 
-`input_count` is optional and bounded to 1–64. Without it, guns and
-attachments require one physical item while ammunition requires the canonical
-TaCZ recipe output count. A rule overlay changes only the fields it contains.
+An explicit `input_count` sets the exact cost from 1 to 64. Choose a count that
+fits in the Analyzer’s single input slot. By default, guns and attachments
+cost one item. Ammo costs one TaCZ crafting batch, capped at one stack of that
+ammo type. For example, the default .308 Winchester recipe produces 60 rounds,
+so analysis costs its stack limit of 48. A rule overlay changes only the fields
+it contains.
 `physical_blueprint_learning` accepts `bypass_tree_prerequisites`,
 `require_tree_prerequisites`, or `disabled`.
 

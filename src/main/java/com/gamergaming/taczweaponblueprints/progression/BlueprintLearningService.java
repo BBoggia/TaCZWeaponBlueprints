@@ -335,13 +335,17 @@ public final class BlueprintLearningService {
         }
         int migrated = 0;
         int repaired = 0;
-        for (String learnedRecipe : Set.copyOf(playerData.getLearnedRecipes())) {
+        for (String learnedRecipe : Set.copyOf(playerData.pendingLegacyRecipes())) {
             ResourceLocation recipeId = ResourceLocation.tryParse(learnedRecipe);
             ResourceLocation blueprintId = catalog.getBlueprintIdForRecipe(recipeId);
             BlueprintData data = blueprintId == null
                     ? null
                     : catalog.getBlueprintData(blueprintId.toString());
             if (data == null || data.getRecipeId() == null) {
+                continue;
+            }
+            if (playerData.hasBlueprint(blueprintId.toString())) {
+                playerData.finishLegacyMigration(learnedRecipe);
                 continue;
             }
             BlueprintLearningMutation.Result preflight = playerData.applyBlueprintLearning(
@@ -357,7 +361,7 @@ public final class BlueprintLearningService {
                             false,
                             true,
                             true,
-                            playerData.hasBlueprint(blueprintId.toString()),
+                            false,
                             preflight.status()
                                     != BlueprintLearningMutation.Status.CAPACITY_REACHED,
                             false));
@@ -369,6 +373,7 @@ public final class BlueprintLearningService {
                             blueprintId.toString(),
                             data.getRecipeId().toString()));
             if (result.committed() && result.learnedChanged()) {
+                playerData.finishLegacyMigration(learnedRecipe);
                 migrated++;
             }
         }

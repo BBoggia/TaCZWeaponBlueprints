@@ -2,13 +2,35 @@
 
 ## Forge 1.20.1 target
 
-Version 1.3.11 uses the official TaCZ 1.2.0-hotfix for Minecraft 1.20.1
+Version 1.3.14 uses the official TaCZ 1.2.0-hotfix for Minecraft 1.20.1
 Forge, Modrinth file `4yAbMXbz`. The required TaCZ range remains `[1.2.0,)`.
 [Official Forge hotfix and release notes](https://modrinth.com/mod/timeless-and-classics-zero/version/4yAbMXbz)
 
 The workbench screen, menu, block entity, recipe, and loot-injection classes
 the addon integrates with are unchanged from 1.2.0. Blueprint research and
 crafting use the same hooks with either TaCZ file.
+
+## Workbench recipes
+
+The 1.3.14 checks used Forge 47.3.0 on the dedicated server and 47.4.10 on clients, using Java 17.
+A pack can supply a native equipment recipe with no blueprint entry. It can
+appear when the workstation supports its tab and the recipe passes its filters.
+Recipes for managed items still require the corresponding access. A missing,
+disabled or invalid recipe does not gain access through this rule.
+
+In Survival, a Crafting Workbench checks how many items each selected slot
+can supply. If a slot is locked or two ingredients compete for the same
+stack, it looks for another combination. If the inventory supplies fewer
+items than it promised, the Workbench cancels the craft and returns the
+items it received. The original slots get the first chance to accept them.
+Any remainder goes to the player's inventory or drops nearby if it's full.
+
+For a pack report, include the exact pack and TaCZ versions, workstation,
+active filters, recipe ID and whether the recipe appears on the native TaCZ
+table. Check `latest.log` for `Workbench recipe diagnostics` on both sides.
+A server reload can replace a recipe or change a station filter. Check again
+after the reload finishes. Coverage of ordinary equipment uses a test recipe
+and does not certify every third-party content pack.
 
 ## Integration changes
 

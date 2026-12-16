@@ -35,6 +35,15 @@ public final class BlueprintResearchSnapshot {
             Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
             Map.of(), Map.of(), Map.of());
 
+    /** Exact winning resources, captured alongside their decoded definitions and retained on rollback. */
+    public record Sources(Map<ResourceLocation, String> profiles, Map<ResourceLocation, String> trees) {
+        public Sources {
+            profiles = Map.copyOf(profiles);
+            trees = Map.copyOf(trees);
+        }
+    }
+    private final Sources sources;
+    public Sources sources() { return sources; }
     private final ResearchDataSnapshot researchData;
     private final ResearchDomainSettings domainSettings;
     private final Map<ResourceLocation, BlueprintLootTag> tags;
@@ -67,6 +76,7 @@ public final class BlueprintResearchSnapshot {
             Map<ResourceLocation, Map<ResourceLocation, ProgressionCoordinate>>
                     techTreeProgressionByProfile,
             Map<ResourceLocation, TechTreeIndex> techTreeIndexes) {
+        this.sources = new Sources(Map.of(), Map.of());
         this.researchData = ResearchDataSnapshot.EMPTY;
         this.domainSettings = ResearchDomainSettings.PROFILE_DEFAULTS;
         this.tags = immutableMap(tags);
@@ -90,8 +100,12 @@ public final class BlueprintResearchSnapshot {
     public ResearchDataSnapshot researchData() { return researchData; }
 
     public BlueprintResearchSnapshot withResearchData(ResearchDataSnapshot data) {
+        return withResearchData(data, sources);
+    }
+
+    BlueprintResearchSnapshot withResearchData(ResearchDataSnapshot data, Sources sources) {
         java.util.Objects.requireNonNull(data).validateAgainst(this);
-        return new BlueprintResearchSnapshot(this, data, domainSettings);
+        return new BlueprintResearchSnapshot(this, data, domainSettings, sources);
     }
 
     public ResearchDomainSettings domainSettings() { return domainSettings; }
@@ -99,7 +113,7 @@ public final class BlueprintResearchSnapshot {
     /** Retains the authored definitions and all indexes; only the final category gate changes. */
     public BlueprintResearchSnapshot withDomainSettings(ResearchDomainSettings settings) {
         java.util.Objects.requireNonNull(settings);
-        return domainSettings.equals(settings) ? this : new BlueprintResearchSnapshot(this, researchData, settings);
+        return domainSettings.equals(settings) ? this : new BlueprintResearchSnapshot(this, researchData, settings, sources);
     }
 
     public BlueprintResearchProfile.DomainPolicy domainPolicy(ResourceLocation profileId, Domain domain) {
@@ -109,7 +123,8 @@ public final class BlueprintResearchSnapshot {
     }
 
     private BlueprintResearchSnapshot(BlueprintResearchSnapshot source, ResearchDataSnapshot data,
-            ResearchDomainSettings settings) {
+            ResearchDomainSettings settings, Sources sources) {
+        this.sources = sources;
         this.researchData = data;
         this.domainSettings = settings;
         this.tags = source.tags;

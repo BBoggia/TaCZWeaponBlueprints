@@ -170,6 +170,17 @@ public final class UiSheet {
         graphics.fill(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2) + 1, Math.max(y1, y2) + 1, color);
     }
 
+    /** Reserve both eight-pixel margins, the count, a gap and the optional lock. */
+    public static int gateTextWidth(int width, int countWidth, boolean shut) {
+        return Math.max(0, width - 16 - countWidth - 6 - (shut ? 10 : 0));
+    }
+
+    private static Component fit(Font font, Component text, int width) {
+        if (font.width(text) <= width) return text;
+        int room = width - font.width("…");
+        return room <= 0 ? Component.empty() : Component.literal(font.plainSubstrByWidth(text.getString(), room) + "…");
+    }
+
     /** The bar across the sheet that opens a tier, with its name on the left and progress on the right. */
     public static void gateBar(GuiGraphics graphics, Font font, int x, int y, int width, int height, int labelX,
             Component label, int countRight, Component count) {
@@ -190,11 +201,14 @@ public final class UiSheet {
             padlock(graphics, labelX, y + (height - 8) / 2);
             labelX += 10;
         }
-        graphics.drawString(font, label, labelX, textY, shut ? UiTheme.INK : UiTheme.INK_DIM, false);
-        if (!requirement.getString().isEmpty()) {
-            graphics.drawString(font, requirement, labelX + font.width(label) + 8, textY,
+        int countX = countRight - font.width(count);
+        Component visibleLabel = fit(font, label, countX - labelX - 6);
+        graphics.drawString(font, visibleLabel, labelX, textY, shut ? UiTheme.INK : UiTheme.INK_DIM, false);
+        int requirementX = labelX + font.width(visibleLabel) + 8;
+        if (requirementX < countX - 6 && !requirement.getString().isEmpty()) {
+            graphics.drawString(font, fit(font, requirement, countX - requirementX - 6), requirementX, textY,
                     shut ? UiTheme.INK_DIM : UiTheme.PENCIL, false);
         }
-        graphics.drawString(font, count, countRight - font.width(count), textY, UiTheme.INK_DIM, false);
+        graphics.drawString(font, count, countX, textY, UiTheme.INK_DIM, false);
     }
 }

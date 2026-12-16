@@ -63,7 +63,7 @@ public final class ResearchIngredientPlanner {
     public static Optional<Allocation> allocation(
             List<ItemStack> stacks,
             List<Requirement> requirements) {
-        return allocation(stacks, requirements, stack -> stack.isEmpty() ? 0 : stack.getCount(),
+        return allocation(stacks, requirements, Requirement::count, stack -> stack.isEmpty() ? 0 : stack.getCount(),
                 ResearchIngredientPlanner::matches);
     }
 
@@ -77,13 +77,14 @@ public final class ResearchIngredientPlanner {
 
     public static Optional<Allocation> allocationFromFacts(List<SlotFact> stacks, List<Requirement> requirements) {
         if (stacks == null || requirements == null || stacks.size() > 256 || requirements.size() > 4096) return Optional.empty();
-        return allocation(stacks, requirements, SlotFact::count, (stack, ingredient) -> stack.count() > 0
+        return allocation(stacks, requirements, Requirement::count, SlotFact::count, (stack, ingredient) -> stack.count() > 0
                 && (ingredient.items().contains(stack.item()) || ingredient.tag().filter(stack.tags()::contains).isPresent()));
     }
 
-    private static <T> Optional<Allocation> allocation(List<T> stacks, List<Requirement> requirements,
+    static <T, R> Optional<Allocation> allocation(List<T> stacks, List<R> requirements,
+            java.util.function.ToIntFunction<R> demand,
             java.util.function.ToIntFunction<T> count,
-            java.util.function.BiPredicate<T, Requirement> matcher) {
+            java.util.function.BiPredicate<T, R> matcher) {
         if (stacks == null || requirements == null
                 || stacks.stream().anyMatch(java.util.Objects::isNull)
                 || requirements.stream().anyMatch(java.util.Objects::isNull)) {
@@ -106,22 +107,24 @@ public final class ResearchIngredientPlanner {
         int required = 0;
 
         for (int ingredientIndex = 0; ingredientIndex < ingredientCount; ingredientIndex++) {
-            Requirement ingredient = requirements.get(ingredientIndex);
+            R ingredient = requirements.get(ingredientIndex);
+            int amount = demand.applyAsInt(ingredient);
+            if (amount <= 0) return Optional.empty();
             try {
-                required = Math.addExact(required, ingredient.count());
+                required = Math.addExact(required, amount);
             } catch (ArithmeticException exception) {
                 return Optional.empty();
             }
             if (required > MAX_TOTAL_REQUIREMENT_COUNT) {
                 return Optional.empty();
             }
-            flow.addEdge(source, ingredientStart + ingredientIndex, ingredient.count());
+            flow.addEdge(source, ingredientStart + ingredientIndex, amount);
             for (int slotIndex = 0; slotIndex < slotCount; slotIndex++) {
                 if (matcher.test(stacks.get(slotIndex), ingredient)) {
                     SparseFlow.Edge edge = flow.addEdge(
                             ingredientStart + ingredientIndex,
                             slotStart + slotIndex,
-                            ingredient.count());
+                            amount);
                     matches.add(new MatchEdge(ingredientIndex, slotIndex, edge));
                 }
             }

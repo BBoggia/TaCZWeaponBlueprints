@@ -802,7 +802,7 @@ public final class ResearchPathUnlockPlanner {
                 if (invalid != null) {
                     result = Frontier.failure(invalid);
                 } else {
-                    result = combineRequirements(policy, visiting);
+                    result = combineRequirements(authority.afterValidation(policy), visiting);
                 }
             } catch (RouteComplexityException exception) {
                 result = Frontier.failure(BlueprintResearchService.Status.ROUTE_TOO_COMPLEX);

@@ -27,8 +27,46 @@ public record BlueprintProgressionConfigSnapshot(
         ResearchCostMode researchCostMode,
         FoundWeaponRecoveryMode foundWeaponRecoveryMode,
         ResearchCurrencyPolicy currencyPolicy,
-        ResearchDomainSettings domainSettings) {
+        ResearchDomainSettings domainSettings,
+        boolean requireEarlierResearch) {
     public static final int DEFAULT_POINT_CAP = 10_000;
+
+    /** Existing integrations and older configurations keep prerequisite paths. */
+    public BlueprintProgressionConfigSnapshot(
+        boolean blueprintsEnabled,
+        boolean discoveryTrackingEnabled,
+        boolean journalEnabled,
+        JournalVisibility maximumUndiscoveredVisibility,
+        boolean researchEnabled,
+        DuplicateBlueprintPolicy duplicatePolicy,
+        boolean allowUnlearnedRecycling,
+        int pointCap,
+        boolean creativeBypassesResearchCost,
+        ResourceLocation activeProfileId,
+        TreeResearchResultMode treeResearchResultMode,
+        ResearchCostMode researchCostMode,
+        FoundWeaponRecoveryMode foundWeaponRecoveryMode,
+        ResearchCurrencyPolicy currencyPolicy,
+        ResearchDomainSettings domainSettings) {
+        this(blueprintsEnabled, discoveryTrackingEnabled, journalEnabled,
+                maximumUndiscoveredVisibility, researchEnabled, duplicatePolicy,
+                allowUnlearnedRecycling, pointCap, creativeBypassesResearchCost,
+                activeProfileId, treeResearchResultMode, researchCostMode,
+                foundWeaponRecoveryMode, currencyPolicy, domainSettings,
+                true);
+    }
+
+    /** Authoring tools can inspect the original links even when purchases skip them. */
+    public BlueprintProgressionConfigSnapshot withEarlierResearch(boolean required) {
+        if (required == requireEarlierResearch) return this;
+        return new BlueprintProgressionConfigSnapshot(
+                blueprintsEnabled, discoveryTrackingEnabled, journalEnabled,
+                maximumUndiscoveredVisibility, researchEnabled, duplicatePolicy,
+                allowUnlearnedRecycling, pointCap, creativeBypassesResearchCost,
+                activeProfileId, treeResearchResultMode, researchCostMode,
+                foundWeaponRecoveryMode, currencyPolicy, domainSettings,
+                required);
+    }
 
     /** Existing integrations retain the profile's domain choices. */
     public BlueprintProgressionConfigSnapshot(boolean blueprintsEnabled, boolean discoveryTrackingEnabled,
@@ -151,7 +189,8 @@ public record BlueprintProgressionConfigSnapshot(
                 config.treeResearchResultMode.get(),
                 config.researchCostMode.get(),
                 config.foundWeaponRecoveryMode.get(), config.currencyPolicy(),
-                new ResearchDomainSettings(config.ammoResearch.get(), config.attachmentResearch.get()));
+                new ResearchDomainSettings(config.ammoResearch.get(), config.attachmentResearch.get()),
+                config.requireEarlierResearch.getUnconditional());
     }
 
     public BlueprintResearchPolicy apply(BlueprintResearchPolicy policy) {

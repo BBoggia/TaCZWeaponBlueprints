@@ -19,7 +19,10 @@ import com.gamergaming.taczweaponblueprints.compat.fzzy_config.BlueprintConfig;
 import com.gamergaming.taczweaponblueprints.item.BlueprintData;
 import com.gamergaming.taczweaponblueprints.item.BlueprintKind;
 import com.gamergaming.taczweaponblueprints.progression.workbench.ResearchWorkbenchTier;
+import com.gamergaming.taczweaponblueprints.progression.gate.ProgressionGateCondition;
+import com.gamergaming.taczweaponblueprints.progression.gate.ProgressionGateGroup;
 import com.gamergaming.taczweaponblueprints.progression.gate.ProgressionGateRequirements;
+import com.gamergaming.taczweaponblueprints.progression.gate.ProgressionGateScope;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchTarget.MatchSpecificity;
 import com.gamergaming.taczweaponblueprints.research.tree.ResearchGroupedRouteMotifAssessment;
 import com.gamergaming.taczweaponblueprints.research.tree.ResearchGroupedRouteQualityAudit;
@@ -39,6 +42,63 @@ class BlueprintProgressionPolicyResolverTest {
     private static final ResourceLocation PROFILE = id("test:profile");
     private static final ResourceLocation OVERRIDDEN = id("test:overridden");
     private static final ResourceLocation FALLBACK = id("test:fallback");
+
+    @Test
+    void advancementFilteringFollowsEffectiveProfileAndReload() {
+        var manager = new BlueprintProgressionPolicyManager();
+        var config = new BlueprintConfig().researchFeatureSnapshot();
+        var catalog = catalog();
+        var automatic = AutomaticWeaponPlacementCandidateManager.INSTANCE.publication();
+        var evidence = new AutomaticWeaponEvidenceManager.Publication(
+                AutomaticWeaponEvidenceSnapshot.emptyForCatalog(1), 1,
+                AutomaticWeaponEvidenceManager.PublicationState.READY);
+        var associations = associationPublication(catalog, 1);
+        var second = id("test:second");
+        var profiles = Map.of(PROFILE, profile(), second, profile());
+        var rule = rule(new BlueprintResearchTarget(List.of(OVERRIDDEN), List.of(), Optional.empty()), 10,
+                Optional.of(new BlueprintProgressionRuleOverride(Optional.empty(), Optional.empty(),
+                        Optional.empty(), Optional.of(advancementGates(ProgressionGateScope.RESEARCH,
+                                "test:first", "test:alternative")))),
+                Optional.of(new BlueprintCraftingRuleOverride(Optional.empty(), Optional.empty(),
+                        Optional.of(advancementGates(ProgressionGateScope.CRAFTING, "test:craft")))));
+        var gates = BlueprintResearchSnapshot.create(Map.of(), profiles, Map.of(id("test:rule"), rule));
+        java.util.function.BiPredicate<ResourceLocation, String> refresh = (profile, advancement) ->
+                manager.needsAdvancementRefresh(profile, id(advancement), 1, 1, automatic.revision(),
+                        evidence, associations, config);
+
+        assertTrue(refresh.test(PROFILE, "test:unrelated"));
+        assertTrue(manager.rebuild(gates, 1, catalog, 1, automatic, evidence, associations, config));
+        assertFalse(refresh.test(PROFILE, "test:unrelated"));
+        assertTrue(refresh.test(PROFILE, "test:first"));
+        assertTrue(refresh.test(PROFILE, "test:alternative"));
+        assertTrue(refresh.test(PROFILE, "test:craft"));
+        var settings = new BlueprintConfig();
+        assertFalse(manager.needsAdvancementRefresh(PROFILE, id("test:unrelated"), 1, 1,
+                automatic.revision(), evidence, associations, settings.researchFeatureSnapshot()));
+        settings.fragmentPreset.validateAndSet(
+                com.gamergaming.taczweaponblueprints.progression.BlueprintFragmentPreset.DISABLED);
+        settings.update(3);
+        assertTrue(manager.needsAdvancementRefresh(PROFILE, id("test:unrelated"), 1, 1,
+                automatic.revision(), evidence, associations, settings.researchFeatureSnapshot()));
+        assertFalse(refresh.test(second, "test:first"));
+        assertTrue(refresh.test(id("test:missing"), "test:unrelated"));
+
+        var empty = BlueprintResearchSnapshot.create(Map.of(), profiles, Map.of());
+        assertTrue(manager.rebuild(empty, 2, catalog, 1, automatic, evidence, associations, config));
+        assertTrue(refresh.test(PROFILE, "test:unrelated")); // caller still has revision 1
+        assertFalse(manager.needsAdvancementRefresh(PROFILE, id("test:first"), 1, 2,
+                automatic.revision(), evidence, associations, config));
+        manager.clear();
+        assertTrue(refresh.test(PROFILE, "test:unrelated"));
+    }
+
+    private static ProgressionGateRequirements advancementGates(ProgressionGateScope scope, String... ids) {
+        List<ProgressionGateCondition> alternatives = java.util.Arrays.stream(ids)
+                .<ProgressionGateCondition>map(id -> ProgressionGateCondition.Advancement.of(
+                        id, scope, "gate.test.hidden", ProgressionGateCondition.Disclosure.HIDDEN))
+                .toList();
+        return new ProgressionGateRequirements(List.of(new ProgressionGateGroup(alternatives)));
+    }
 
     @Test
     void exactRuleOverridesProfileTiersAndFragmentThreshold() {

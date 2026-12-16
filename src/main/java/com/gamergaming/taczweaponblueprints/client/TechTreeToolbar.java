@@ -4,7 +4,9 @@ package com.gamergaming.taczweaponblueprints.client;
 record TechTreeToolbar(int groupingWidth, boolean compactGrouping, boolean compactDomains, int maxDomainWidth) {
     static TechTreeToolbar fit(int controlsLeft, int fullGroupingWidth, int fullDomainWidth, int domains) {
         int available = controlsLeft - 16;
-        boolean compactGrouping = fullGroupingWidth + domains * 22 > available;
+        // Keep category names legible when only the grouping label needs to collapse.
+        boolean compactGrouping = fullGroupingWidth + domains * 22 > available
+                || (fullGroupingWidth + fullDomainWidth > available && fullDomainWidth + 20 <= available);
         int groupingWidth = compactGrouping ? 20 : fullGroupingWidth;
         int domainSpace = available - groupingWidth;
         int maxDomainWidth = Math.max(1, domainSpace / Math.max(1, domains) - 2);

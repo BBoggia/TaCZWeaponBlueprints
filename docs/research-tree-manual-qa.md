@@ -252,9 +252,11 @@ scales 1, 2, 3, 4, and Auto where the display supports them. Include 320x240,
   Scrap and banked RP, and confirm a repeated request cannot return ammo twice.
 - [ ] A blocked loaded-weapon action preserves weapon NBT, payment, and inventory.
   Open-bolt chamber flags and virtual/fuel ammunition produce no extra rounds.
-- [ ] An attachment consumes exactly one physical item; ammunition consumes the
-  canonical output batch or its explicit rule override and leaves any remainder
-  in the input.
+- [ ] With default costs, an attachment requires one item. Ammo requires one
+  crafting batch, up to one stack. Check .308 Winchester at 47 and 48 rounds,
+  and 7.92×57 at 35 and 36. Each full stack should produce one blueprint.
+- [ ] Set `reverse_engineering.input_count` to 1 for an ammo type. Analyze a
+  stack and confirm the Analyzer consumes one round and leaves the rest in the input.
 - [ ] Guns with invalid ammunition metadata, guns with removable attachments, insufficient physical count,
   missing currency/materials, occupied output, known/blocked/exempt content, and stale
   state-token requests consume nothing.

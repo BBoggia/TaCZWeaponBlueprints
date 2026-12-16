@@ -5,6 +5,8 @@ import com.gamergaming.taczweaponblueprints.progression.ResearchPointAwardDispat
 import com.gamergaming.taczweaponblueprints.progression.ResearchPointCombatTracker;
 import com.gamergaming.taczweaponblueprints.progression.BlueprintProgressionSyncScheduler;
 
+import com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionPolicyManager;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,10 +35,9 @@ public final class ResearchPointAwardEvents {
     @SubscribeEvent
     public static void onAdvancementProgressed(
             AdvancementEvent.AdvancementProgressEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            // Both grants and administrative revocations can change a live
-            // advancement gate. Coalescing keeps multiple criterion changes to
-            // one player publication and one open-Bench preview refresh per tick.
+        if (event.getEntity() instanceof ServerPlayer player
+                && BlueprintProgressionPolicyManager.INSTANCE.advancementMayAffectProgression(
+                        event.getAdvancement().getId())) {
             BlueprintProgressionSyncScheduler.markDirty(player);
         }
     }

@@ -174,6 +174,8 @@ public record ResearchRouteFingerprint(long high, long low) {
         update(digest, config.journalEnabled() ? 1L : 0L);
         update(digest, config.maximumUndiscoveredVisibility().name());
         update(digest, config.researchEnabled() ? 1L : 0L);
+        // Keep existing quotes byte-for-byte stable when the default rule is in effect.
+        if (!config.requireEarlierResearch()) update(digest, "target_only");
         update(digest, config.duplicatePolicy().name());
         update(digest, config.allowUnlearnedRecycling() ? 1L : 0L);
         update(digest, config.pointCap());

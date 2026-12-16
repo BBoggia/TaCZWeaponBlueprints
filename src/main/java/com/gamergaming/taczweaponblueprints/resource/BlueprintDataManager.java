@@ -224,11 +224,18 @@ public class BlueprintDataManager {
         Map<ResourceLocation, BlueprintData> rebuiltCatalog = new LinkedHashMap<>();
         Map<ResourceLocation, ResourceLocation> recipeToBlueprint = new LinkedHashMap<>();
         CatalogDiagnostics diagnostics = new CatalogDiagnostics(recipes.size());
+        var nativeRecipes = new NativeWorkbenchRecipes.Builder();
 
         for (GunSmithTableRecipe recipe : recipes) {
             try {
                 BlueprintResolution resolution = resolveBlueprint(recipe, assetsManager);
                 if (!resolution.isSuccess()) {
+                    // Never route a failed managed lookup or a duplicate alias around its policy.
+                    if (resolution.skipReason() == SkipReason.UNSUPPORTED_OUTPUT
+                            && nativeRecipes.capture(recipe.getId(), recipe)) {
+                        diagnostics.nativeCount++;
+                        continue;
+                    }
                     diagnostics.recordSkip(recipe.getId(), resolution.skipReason(), resolution.detail());
                     continue;
                 }
@@ -263,6 +270,7 @@ public class BlueprintDataManager {
         CatalogSnapshot rebuilt = new CatalogSnapshot(
                 immutableCatalog(rebuiltCatalog),
                 immutableAliases(recipeToBlueprint),
+                nativeRecipes.build(),
                 PublicationRevision.next(catalogSnapshot.revision()));
         return new CatalogRebuild(rebuilt, diagnostics);
     }
@@ -389,6 +397,7 @@ public class BlueprintDataManager {
             this.catalogSnapshot = new CatalogSnapshot(
                     Map.of(),
                     Map.of(),
+                    NativeWorkbenchRecipes.EMPTY,
                     PublicationRevision.next(catalogSnapshot.revision()));
             invalidateServerEvidenceAfterDirectCatalogReplacement();
             return;
@@ -399,6 +408,7 @@ public class BlueprintDataManager {
         this.catalogSnapshot = new CatalogSnapshot(
                 immutableCatalog(blueprintDataMap),
                 immutableAliases(canonicalRecipes),
+                NativeWorkbenchRecipes.EMPTY,
                 PublicationRevision.next(catalogSnapshot.revision()));
         invalidateServerEvidenceAfterDirectCatalogReplacement();
     }
@@ -457,6 +467,12 @@ public class BlueprintDataManager {
     public CatalogPublication catalogPublication() {
         CatalogSnapshot current = catalogSnapshot;
         return new CatalogPublication(current.blueprints(), current.revision());
+    }
+
+    public NativeWorkbenchRecipes nativeRecipes(long catalogRevision) {
+        CatalogSnapshot current = catalogSnapshot;
+        return this == SERVER && current.revision() == catalogRevision
+                ? current.nativeRecipes() : NativeWorkbenchRecipes.EMPTY;
     }
 
     public ResourceLocation getBlueprintIdForRecipe(ResourceLocation recipeId) {
@@ -547,11 +563,13 @@ public class BlueprintDataManager {
     private record CatalogSnapshot(
             Map<ResourceLocation, BlueprintData> blueprints,
             Map<ResourceLocation, ResourceLocation> recipeToBlueprint,
+            NativeWorkbenchRecipes nativeRecipes,
             long revision) {
-        private static final CatalogSnapshot EMPTY = new CatalogSnapshot(Map.of(), Map.of(), 0L);
+        private static final CatalogSnapshot EMPTY = new CatalogSnapshot(
+                Map.of(), Map.of(), NativeWorkbenchRecipes.EMPTY, 0L);
 
         private CatalogSnapshot {
-            if (blueprints == null || recipeToBlueprint == null || revision < 0) {
+            if (blueprints == null || recipeToBlueprint == null || nativeRecipes == null || revision < 0) {
                 throw new IllegalArgumentException("Blueprint catalog snapshot is invalid");
             }
         }
@@ -618,6 +636,7 @@ public class BlueprintDataManager {
 
     private static final class CatalogDiagnostics {
         private final int recipeCount;
+        private int nativeCount;
         private final EnumMap<BlueprintKind, Integer> registeredByKind = new EnumMap<>(BlueprintKind.class);
         private final EnumMap<SkipReason, Integer> skippedByReason = new EnumMap<>(SkipReason.class);
         private final List<String> invalidSamples = new ArrayList<>();
@@ -653,6 +672,9 @@ public class BlueprintDataManager {
                     registeredByKind.getOrDefault(BlueprintKind.AMMO, 0),
                     registeredByKind.getOrDefault(BlueprintKind.ATTACHMENT, 0));
 
+            if (nativeCount > 0) {
+                TaCZWeaponBlueprints.LOGGER.info("Indexed {} native third-party Workbench recipes", nativeCount);
+            }
             if (duplicateCount > 0) {
                 TaCZWeaponBlueprints.LOGGER.info(
                         "Ignored {} duplicate TaCZ recipe aliases. First {} examples: {}",

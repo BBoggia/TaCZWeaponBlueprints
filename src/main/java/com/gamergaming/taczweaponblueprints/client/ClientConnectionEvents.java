@@ -30,7 +30,9 @@ public final class ClientConnectionEvents {
 
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void onRecipesUpdated(net.minecraftforge.client.event.RecipesUpdatedEvent event) {
-        ClientBlueprintCatalog.refreshOpenGunSmithScreen();
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof IBlueprintRecipeScreen screen) {
+            screen.taczweaponblueprints$recipesReloaded();
+        }
     }
 
     @SubscribeEvent

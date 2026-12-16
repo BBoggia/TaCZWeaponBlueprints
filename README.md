@@ -1,6 +1,6 @@
 # [TaCZ] Weapon Research & Blueprints
 
-See the [1.3.12 release notes](docs/releases/1.3.12.md) for the dedicated-server crash fix and Research Bench changes.
+See the [1.3.14 release notes](docs/releases/1.3.14.md) for changes to research categories, crafting access and custom Tech Trees.
 
 [TaCZ] Weapon Research & Blueprints turns the Timeless and Classics Zero (TaCZ) arsenal into a
 persistent progression system built around exploration, blueprints, and
@@ -79,21 +79,21 @@ stock, research restrictions, and modpack examples.
 
 ## Requirements
 
-These requirements apply to Forge 1.3.12.
+These requirements apply to Forge 1.3.14.
 
 | Component | Version |
 | --- | --- |
 | Minecraft | 1.20.1 |
+| Java | 17 |
 | Forge | 47.x; built with 47.3.0 and runtime tested with 47.4.10 |
 | Timeless and Classics Zero | 1.2.0 or newer (`[1.2.0,)`); development dependency pinned to the official Forge 1.2.0-hotfix artifact |
 | Fzzy Config | 0.7.6 for Forge (`[0.7.6,0.8)`) |
-| Kotlin for Forge | Required by Fzzy Config; tested with 4.12.0 |
+| Kotlin for Forge | Required by Fzzy Config. Tested with 4.11.0 |
 
 JEI 15.x and EMI 1.1.x are optional client-side integrations.
 
-The 1.3.11 release was tested with the TaCZ 1.2.0-hotfix on a Forge 47.4.10
-client and dedicated server. Checks covered Research Bench selection, learning a
-blueprint, recipe visibility before and after learning, and datapack reload.
+The 1.3.14 checks used the official TaCZ 1.2.0-hotfix with Forge 47.4.10
+clients and a Forge 47.3.0 dedicated server.
 See [TaCZ compatibility](docs/tacz-compatibility.md).
 Newer versions are accepted by the dependency requirement; API changes can
 still require a compatibility update. Use the Forge artifact for Minecraft
@@ -134,6 +134,11 @@ Server controls include:
 - Creative-mode cost bypass;
 - starting blueprints and progression exemptions; and
 - the active research profile.
+
+To let players buy one blueprint without buying earlier ones, turn off
+**Require earlier research** in **Server Settings → Research Progression**.
+The [research rules](docs/research-path-purchases.md#require-earlier-research)
+still check the selected blueprint's tier, discovery, milestones and costs.
 
 To research ammo and attachments with the bundled Tech Trees, set **Ammo Research**
 and **Attachment Research** to **Enabled** and leave **Enable Research** on.
@@ -212,6 +217,8 @@ All `/gg` commands require permission level 2.
 | `/gg progression criteria increment <targets> <criterion> <amount>` | Add progress without exceeding the saved limit. |
 | `/gg progression criteria reset <targets> <criterion>` | Clear one custom criterion without changing other progression. |
 | `/gg research status` | Audit the active research profile and live catalog. |
+| `/gg research status <profile_id>` | Compare an [exported profile](docs/research-designer-export.md#activate-the-datapack-on-a-server) with the tree the server is using. |
+| `/gg research profiles [page]` | List loaded profiles. Click an ID to copy it. |
 | `/gg research inspect <blueprint_id>` | Explain one blueprint's research and crafting assignments. |
 | `/gg research setup assess` | Recommend a discovery preset for the current server. |
 | `/gg research setup preview <preset>` | Preview a preset without changing server state. |

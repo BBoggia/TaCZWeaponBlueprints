@@ -421,9 +421,7 @@ public final class BlueprintJournalScreen extends Screen {
         graphics.drawWordWrap(font, intro, textX, line, textWidth, 0xFFCCCCCC);
         line += Math.max(1, font.split(intro, textWidth).size()) * font.lineHeight + 5;
 
-        BlueprintOnboardingPlan plan = BlueprintOnboardingPlan.from(
-                snapshot, ClientResearchPointPresentationState.help(), ClientResearchCurrency.current().map(p -> p.dataSettings().behavior())
-                        .orElse(com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior.LEGACY_CURRENCY));
+        BlueprintOnboardingPlan plan = onboardingPlan();
         for (BlueprintOnboardingPlan.Step step : plan.steps()) {
             Component label = ClientResearchCurrency.text(
                     "gui.taczweaponblueprints.journal.onboarding.step." + step.key());
@@ -490,7 +488,8 @@ public final class BlueprintJournalScreen extends Screen {
             } else if (view == JournalView.RECENT) {
                 emptyKey = "gui.taczweaponblueprints.journal.recent.empty";
             } else if (snapshot.entries().isEmpty()) {
-                emptyKey = "gui.taczweaponblueprints.journal.unavailable";
+                emptyKey = researchDisabled() ? "gui.taczweaponblueprints.journal.disabled"
+                        : "gui.taczweaponblueprints.journal.unavailable";
             } else {
                 emptyKey = "gui.taczweaponblueprints.journal.empty";
             }
@@ -625,7 +624,8 @@ public final class BlueprintJournalScreen extends Screen {
                     Component.literal(Integer.toString(entry.ingredientTypeCount())));
             line = detailLine(graphics, x, line, detailWidth,
                     Component.translatable("gui.taczweaponblueprints.journal.detail.prerequisites"),
-                    Component.literal(Integer.toString(entry.prerequisiteCount())));
+                    earlierResearchRequired() ? Component.literal(Integer.toString(entry.prerequisiteCount()))
+                            : Component.translatable("gui.taczweaponblueprints.journal.detail.optional"));
             if (entry.visibility().revealsExactPolicy()) {
                 line = detailLine(graphics, x, line, detailWidth,
                         Component.translatable("gui.taczweaponblueprints.journal.detail.points_available"),
@@ -865,12 +865,14 @@ public final class BlueprintJournalScreen extends Screen {
                         categoryName(selectedEntry.itemType().orElseThrow())));
             }
             if (selectedEntry.researchPointCost() > 0 || selectedEntry.researchable()) {
-                narration = narration.copy().append(Component.literal(" ")).append(Component.translatable(
-                        "gui.taczweaponblueprints.journal.detail.research_narration",
-                        selectedEntry.researchPointCost(),
-                        selectedEntry.ingredientTypeCount(),
-                        selectedEntry.prerequisiteCount(),
-                        yesNo(selectedEntry.canAffordPoints())));
+                Component research = earlierResearchRequired()
+                        ? Component.translatable("gui.taczweaponblueprints.journal.detail.research_narration",
+                                selectedEntry.researchPointCost(), selectedEntry.ingredientTypeCount(),
+                                selectedEntry.prerequisiteCount(), yesNo(selectedEntry.canAffordPoints()))
+                        : Component.translatable("gui.taczweaponblueprints.journal.detail.optional_narration",
+                                selectedEntry.researchPointCost(), selectedEntry.ingredientTypeCount(),
+                                yesNo(selectedEntry.canAffordPoints()));
+                narration = narration.copy().append(Component.literal(" ")).append(research);
             }
             if (selectedEntry.fragmentProgress().isPresent()) {
                 BlueprintJournalEntry.FragmentProgress progress =
@@ -922,10 +924,19 @@ public final class BlueprintJournalScreen extends Screen {
         };
     }
 
-    private Component onboardingNarration() {
-        BlueprintOnboardingPlan plan = BlueprintOnboardingPlan.from(
+    private static boolean researchDisabled() {
+        return TechTreeCategory.allDisabled(ClientResearchState.publication().domainAvailability());
+    }
+
+    private BlueprintOnboardingPlan onboardingPlan() {
+        if (researchDisabled()) return BlueprintOnboardingPlan.researchDisabled();
+        return BlueprintOnboardingPlan.from(
                 snapshot, ClientResearchPointPresentationState.help(), ClientResearchCurrency.current().map(p -> p.dataSettings().behavior())
                         .orElse(com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior.LEGACY_CURRENCY));
+    }
+
+    private Component onboardingNarration() {
+        BlueprintOnboardingPlan plan = onboardingPlan();
         var narration = Component.translatable(
                 "gui.taczweaponblueprints.journal.onboarding.narration");
         for (BlueprintOnboardingPlan.Step step : plan.steps()) {
@@ -1047,5 +1058,10 @@ public final class BlueprintJournalScreen extends Screen {
             }
             return count;
         }
+    }
+
+    private static boolean earlierResearchRequired() {
+        return com.gamergaming.taczweaponblueprints.init.ModConfigs.BLUEPRINT
+                .progressionSnapshot().requireEarlierResearch();
     }
 }

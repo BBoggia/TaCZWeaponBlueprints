@@ -109,6 +109,33 @@ class ClientCraftingAccessStateTest {
     }
 
     @Test
+    void stalledChunksAndModeMismatchesOfferRecoveryWithoutRejectingALateReply() {
+        var wait = new CraftingFeedback.Wait();
+        Object menu = new Object();
+        long id = ClientCraftingAccessState.beginRequest(6, menu);
+        long limit = 2 * ClientCraftingAccessState.REQUEST_RETRY_DELAY_NANOS;
+        assertFalse(wait.timedOut(ClientCraftingAccessState.snapshot(6, menu), true, 0));
+        assertTrue(ClientCraftingAccessState.beginSnapshot(6, id, 1, Optional.of(IDENTITY)));
+        var partial = ClientCraftingAccessState.snapshot(6, menu);
+        assertFalse(wait.timedOut(partial, true, limit - 1));
+        assertTrue(wait.timedOut(partial, true, limit));
+        assertEquals(CraftingFeedback.CHECK_TIMED_OUT,
+                CraftingFeedback.forEmptyList(partial, true, true, false, true));
+        assertFalse(partial.allows("test:recipe", true));
+        assertTrue(ClientCraftingAccessState.accept(6, id, 1, Optional.of(IDENTITY),
+                CraftingEligibilityService.Status.ALLOWED, Set.of("test:recipe")));
+        var received = ClientCraftingAccessState.snapshot(6, menu);
+        assertFalse(wait.timedOut(received, true, limit + 1));
+        assertTrue(received.allows("test:recipe", true));
+        assertFalse(wait.timedOut(received, false, limit + 2));
+        assertTrue(wait.timedOut(received, false, 2 * limit + 2));
+        assertFalse(received.allows("test:recipe", false));
+        Object replacement = new Object();
+        ClientCraftingAccessState.beginRequest(6, replacement);
+        assertFalse(wait.timedOut(ClientCraftingAccessState.snapshot(6, replacement), true, 4 * limit));
+    }
+
+    @Test
     void completedResponseCannotBeRetried() {
         Object menu = new Object();
         long requestId = ClientCraftingAccessState.beginRequest(8, menu);
@@ -293,6 +320,7 @@ class ClientCraftingAccessStateTest {
         assertTrue(snapshot.receivedForMode(true));
         assertTrue(snapshot.availableForMode(true));
         assertTrue(snapshot.allows("test:allowed", true));
+        assertEquals(CraftingFeedback.CHECKING_ACCESS, CraftingFeedback.forEmptyList(snapshot, false, true, true));
         assertFalse(snapshot.receivedForMode(false));
         assertFalse(snapshot.availableForMode(false));
         assertFalse(snapshot.allows("test:allowed", false));

@@ -25,6 +25,9 @@ import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchS
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintReverseEngineeringPolicy;
 import com.gamergaming.taczweaponblueprints.resource.research.JournalVisibility;
 
+import com.tacz.guns.crafting.GunSmithTableRecipe;
+import com.tacz.guns.crafting.result.GunSmithTableResult;
+
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -72,6 +75,47 @@ class BlueprintReverseEngineeringServiceTest {
         assertEquals(
                 PhysicalBlueprintLearningMode.BYPASS_TREE_PREREQUISITES,
                 provenance.learningMode());
+    }
+
+    @Test
+    void oversizedAmmoBatchRequiresExactlyOneLegalStack() {
+        // A registered 16-stack item stands in for gunpack ammo in the headless test.
+        BlueprintData ammo = blueprintData(new ItemStack(Items.SNOWBALL, 24));
+        assertEquals(24, ammo.getCanonicalOutputCount());
+        PlayerRecipeData player = new PlayerRecipeData();
+        TestTransaction transaction = new TestTransaction(new ItemStack(Items.SNOWBALL, 15), List.of());
+        var shortStack = evaluate(transaction, player, BlueprintReverseEngineeringPolicy.DEFAULT, false, ammo);
+        assertEquals(BlueprintReverseEngineeringService.Status.INSUFFICIENT_INPUT_COUNT, shortStack.status());
+        assertEquals(16, shortStack.requiredInputCount());
+
+        transaction.input.grow(1);
+        var fullStack = evaluate(transaction, player, BlueprintReverseEngineeringPolicy.DEFAULT, false, ammo);
+        assertTrue(fullStack.ready());
+        assertEquals(16, fullStack.requiredInputCount());
+        assertTrue(commit(fullStack, player, transaction).successful());
+        assertTrue(transaction.input.isEmpty());
+        assertEquals(1, transaction.output.getCount());
+    }
+
+    @Test
+    void explicitAmmoCostTakesPrecedenceEvenWhenItExceedsOneStack() {
+        BlueprintData ammo = blueprintData(new ItemStack(Items.SNOWBALL, 24));
+        PlayerRecipeData player = new PlayerRecipeData();
+        TestTransaction transaction = new TestTransaction(new ItemStack(Items.SNOWBALL, 16), List.of());
+        var aboveLimit = evaluate(transaction, player, ammoCost(20), false, ammo);
+        assertEquals(BlueprintReverseEngineeringService.Status.INSUFFICIENT_INPUT_COUNT, aboveLimit.status());
+        assertEquals(20, aboveLimit.requiredInputCount());
+
+        var oneRound = evaluate(transaction, player, ammoCost(1), false, ammo);
+        assertEquals(1, oneRound.requiredInputCount());
+        assertTrue(commit(oneRound, player, transaction).successful());
+        assertEquals(15, transaction.input.getCount());
+    }
+
+    private static BlueprintReverseEngineeringPolicy ammoCost(int count) {
+        return new BlueprintReverseEngineeringPolicy(true, Optional.of(count),
+                new BlueprintResearchCost(0, List.of()), false, true,
+                PhysicalBlueprintLearningMode.BYPASS_TREE_PREREQUISITES, false, false);
     }
 
     @Test
@@ -236,12 +280,21 @@ class BlueprintReverseEngineeringServiceTest {
             PlayerRecipeData data,
             BlueprintReverseEngineeringPolicy reverse,
             boolean loaded) {
+        return evaluate(transaction, data, reverse, loaded, blueprintData(new ItemStack(Items.PAPER, 6)));
+    }
+
+    private static BlueprintReverseEngineeringService.Evaluation evaluate(
+            TestTransaction transaction,
+            PlayerRecipeData data,
+            BlueprintReverseEngineeringPolicy reverse,
+            boolean loaded,
+            BlueprintData ammo) {
         return BlueprintReverseEngineeringService.evaluate(
                 transaction.input,
                 transaction.inventoryStacks(),
                 transaction.output.isEmpty(),
                 snapshot(reverse),
-                Map.of(AMMO, blueprintData()),
+                Map.of(AMMO, ammo),
                 PROFILE,
                 data,
                 ignored -> false,
@@ -298,17 +351,12 @@ class BlueprintReverseEngineeringServiceTest {
                 Map.of(), Map.of(PROFILE, profile), Map.of());
     }
 
-    private static BlueprintData blueprintData() {
-        return new BlueprintData(
-                AMMO.toString(),
-                "item.addon_pack.test_ammo",
-                "tooltip.test",
-                id("addon_pack:recipe/test_ammo"),
-                null,
-                "ammo",
-                id("tacz:slot"),
-                BlueprintKind.AMMO,
-                6);
+    private static BlueprintData blueprintData(ItemStack output) {
+        ResourceLocation recipeId = id("addon_pack:recipe/test_ammo");
+        var result = new GunSmithTableResult(output, id("tacz:slot"));
+        var recipe = new GunSmithTableRecipe(recipeId, result, List.of());
+        return new BlueprintData(AMMO.toString(), "item.addon_pack.test_ammo", "tooltip.test",
+                recipeId, recipe, "ammo", id("tacz:slot"), BlueprintKind.AMMO);
     }
 
     private static BlueprintResearchPolicy recyclingPolicy(PlayerRecipeData data) {

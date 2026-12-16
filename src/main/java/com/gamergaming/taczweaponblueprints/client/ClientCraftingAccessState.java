@@ -74,7 +74,6 @@ public final class ClientCraftingAccessState {
             long nowNanos) {
         if (containerId != currentContainerId || menuIdentity != currentMenuIdentity
                 || !requested || received || retrySent || requestId < 1L
-                || pendingSinceNanos < 1L || nowNanos < pendingSinceNanos
                 || nowNanos - pendingSinceNanos < REQUEST_RETRY_DELAY_NANOS) {
             return 0L;
         }

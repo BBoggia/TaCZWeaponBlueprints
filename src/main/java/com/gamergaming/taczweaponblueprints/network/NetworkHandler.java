@@ -211,19 +211,17 @@ public class NetworkHandler {
     }
 
     public static void syncPlayerRecipeData(ServerPlayer player) {
-        syncPlayerRecipeData(player, true);
+        syncPlayerRecipeData(player, false);
     }
 
-    private static void syncPlayerRecipeData(
-            ServerPlayer player,
-            boolean refreshCraftingWorkbench) {
-        if (refreshCraftingWorkbench) {
-            refreshOpenCraftingWorkbench(player);
-        }
-        player.getCapability(ModCapabilities.PLAYER_RECIPE_DATA).ifPresent(recipeData -> {
-            BlueprintDataManager.SERVER.migrateLegacyUnlocks(recipeData);
+    private static void syncPlayerRecipeData(ServerPlayer player, boolean includeCatalog) {
+        var data = player.getCapability(ModCapabilities.PLAYER_RECIPE_DATA);
+        data.ifPresent(recipeData -> BlueprintDataManager.SERVER.migrateLegacyUnlocks(recipeData));
+        refreshOpenCraftingWorkbench(player);
+        if (includeCatalog) syncBlueprintData(player);
+        data.ifPresent(recipeData -> {
             var activeRecipes = RecipeSyncFilter.activeLearnedRecipes(
-                    recipeData.getLearnedRecipes(),
+                    java.util.Set.of(),
                     recipeData.getLearnedBlueprints(),
                     BlueprintDataManager.SERVER.getBlueprintDataMap(),
                     BlueprintDataManager.SERVER.getRecipeToBlueprintMap(),
@@ -283,9 +281,7 @@ public class NetworkHandler {
     }
 
     public static void syncAllPlayerData(ServerPlayer player) {
-        refreshOpenCraftingWorkbench(player);
-        syncBlueprintData(player);
-        syncPlayerRecipeData(player, false);
+        syncPlayerRecipeData(player, true);
     }
 
     public static void sendResearchBenchPreview(

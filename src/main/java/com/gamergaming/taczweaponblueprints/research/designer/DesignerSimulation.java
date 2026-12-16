@@ -51,6 +51,7 @@ public final class DesignerSimulation {
         var evaluation=ResearchDesignerPreview.evaluate(candidate,context.catalog(),new ResearchDesignerPreview.Scenario(config,features,knowledge,context::blocked,exempt,state.resultMode.learnsDirectly()?target:Optional.empty(),state.creative));
         var checks=new ArrayList<String>();checks.add("Valid graph. Runtime preview checked only for this scenario.");checks.add("Survival supply unassessed. Dependency facts describe the saved capture, not current server state.");
         checks.add("Scenario result: "+state.resultMode+"; captured server result: "+config.treeResearchResultMode());
+        if (!config.requireEarlierResearch()) checks.add("Earlier research is optional. Only the selected blueprint counts toward the price.");
         if(target.isEmpty())return new Result(evaluation,Optional.empty(),List.of(),Optional.empty(),checks,false,"",state,config.blueprintsEnabled()&&config.discoveryTrackingEnabled());
         var id=target.get();var quote=Optional.<ResearchPathUnlockPlanner.RouteQuote>empty();var unlocks=new ArrayList<ResourceLocation>();boolean ready=true;
         if(exempt.test(id)){checks.add("Target is exempt from progression; no research purchase is available.");ready=false;}
@@ -59,7 +60,7 @@ public final class DesignerSimulation {
             if(route.plan().isPresent()){var plan=route.plan().get();quote=Optional.of(plan.quote());plan.nodes().forEach(n->unlocks.add(n.blueprintId()));}else ready=false;
         }else{
             var p=evaluation.policies().get(id);
-            if(p==null||!p.available()||p.blocked()||!p.researchEnabled()||p.learned()||p.requiresDiscovery()&&!p.discovered()||!p.prerequisitesSatisfied()||!p.researchable()){
+            if(p==null||!p.treeEnabled()||!p.visibility().allowsServerSelection()||!p.available()||p.blocked()||!p.researchEnabled()||p.learned()||p.requiresDiscovery()&&!p.discovered()||!p.prerequisitesSatisfied()||!p.researchable()){
                 checks.add("Physical blueprint unavailable: check availability, discovery, learned state and prerequisites.");ready=false;
             }else{boolean bypass=state.creative&&p.creativeBypassesCost();quote=Optional.of(new ResearchPathUnlockPlanner.RouteQuote(bypass?0:p.researchCost().points(),bypass?List.of():p.researchCost().ingredients().stream().map(i->new ResearchIngredientPlanner.Requirement(i.items(),i.tag(),i.count())).toList(),bypass));unlocks.add(id);}
             if(state.outputs.size()>=256){ready=false;checks.add("Synthetic blueprint output storage is full.");}

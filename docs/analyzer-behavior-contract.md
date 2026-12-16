@@ -21,7 +21,7 @@ The Blueprint Analyzer has one input slot and one output slot. Materials are tak
 | Research Data, legacy mode | Redeem one or redeem the available stack for currency | Award rules and complete delivery capacity determine the accepted count; no random roll. |
 | Research Data, disabled mode | No processing | Input remains intact. |
 | Eligible weapon | Create that weapon's physical blueprint | Found-weapon mode may instead expose direct currency; see below. |
-| Eligible ammo | Create its physical blueprint | Default input count is one canonical recipe output batch; an explicit count may override it. |
+| Eligible ammo | Create its physical blueprint | The default cost is one crafting batch, capped at one stack of that ammo type. An explicit `input_count` sets the exact cost. |
 | Eligible attachment | Create its physical blueprint | Default input count is one; an explicit count may override it. |
 | Ordinary fragments, unknown target, discount mode | Archive target-specific progress | Completed sets become a matching Research Bench currency discount, not immediate learning. |
 | Ordinary fragments, unknown target, reconstruction mode | Archive and reconstruct when a set completes | One protected blueprint requiring normal prerequisites; output must be available. |

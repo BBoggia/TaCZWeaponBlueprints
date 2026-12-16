@@ -233,6 +233,10 @@ public class BlueprintConfig extends Config {
 
     public ConfigGroup tieredProgression = new ConfigGroup("tieredProgression");
     @WithPerms(opLevel = 2)
+    public ValidatedCondition<Boolean> requireEarlierResearch = researchEnabled(
+            new ValidatedBoolean(true));
+
+    @WithPerms(opLevel = 2)
     public ValidatedEnum<com.gamergaming.taczweaponblueprints.progression.ResearchDomainMode> ammoResearch =
             new ValidatedEnum<>(com.gamergaming.taczweaponblueprints.progression.ResearchDomainMode.PROFILE,
                     ValidatedEnum.WidgetType.POPUP);
@@ -602,6 +606,7 @@ public class BlueprintConfig extends Config {
         // player (including integrated-server and file-watcher updates). The
         // context always retains the server needed to republish every open
         // workstation even in those cases.
+        com.gamergaming.taczweaponblueprints.resource.research.ResearchProfileStatus.recordSelection();
         refreshOnlinePlayers(context.getServer());
 
     }
