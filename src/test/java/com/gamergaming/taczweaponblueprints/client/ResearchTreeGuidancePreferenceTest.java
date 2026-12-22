@@ -108,4 +108,11 @@ class ResearchTreeGuidancePreferenceTest {
         assertFalse(dismissed.claimOnboardingHint());
         assertTrue(dismissed.shouldShow());
     }
+
+    @Test void oldProjectHintDoesNotSuppressTheTechTreeLegend() throws Exception {
+        var preference = new ResearchTreeGuidancePreference(temporaryDirectory);
+        Files.writeString(preference.file(), "projectHintShown=true\n");
+        assertTrue(preference.claimTechTreeLegend());
+        assertFalse(new ResearchTreeGuidancePreference(temporaryDirectory).claimTechTreeLegend());
+    }
 }

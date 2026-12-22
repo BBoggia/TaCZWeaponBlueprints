@@ -33,7 +33,9 @@ public record SettingsProfiles(List<Choice> choices, boolean truncated, boolean 
     public static SettingsProfiles capture(ResearchProfileStatus status, BlueprintResearchSnapshot snapshot) {
         List<Choice> choices = snapshot.profiles().entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .limit(MAX_CHOICES).map(entry -> new Choice(entry.getKey().toString(),
-                        entry.getValue().techTree().map(snapshot.techTrees()::get)
+                        entry.getKey().equals(com.gamergaming.taczweaponblueprints.research.catalog.GroupedProfile.ID)
+                                ? "Grouped" : entry.getKey().equals(BlueprintConfig.DEFAULT_RESEARCH_PROFILE)
+                                ? "Classic" : entry.getValue().techTree().map(snapshot.techTrees()::get)
                                 .map(ResearchTechTreeDefinition::title).orElse(""))).toList();
         return new SettingsProfiles(choices, snapshot.profiles().size() > choices.size(), status.loaded(),
                 status.previous().orElse(""), status.tree().map(Object::toString).orElse(""), status.state(), status.reload());

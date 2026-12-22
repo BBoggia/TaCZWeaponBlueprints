@@ -51,8 +51,8 @@ class BlueprintKnowledgeFlowPhaseThreeTest {
         assertEquals(
                 ResearchBenchMenu.ActionResultCode.values().length - 1,
                 ResearchBenchMenu.ActionResultCode.REQUEST_THROTTLED.ordinal());
-        assertEquals("neoforge-5", NetworkHandler.PROTOCOL_VERSION);
-        assertEquals(5, PlayerProgressionLimits.DATA_VERSION);
+        assertEquals("neoforge-12", NetworkHandler.PROTOCOL_VERSION);
+        assertEquals(6, PlayerProgressionLimits.DATA_VERSION);
     }
 
 }

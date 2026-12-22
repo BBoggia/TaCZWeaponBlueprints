@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import com.gamergaming.taczweaponblueprints.capabilities.IPlayerRecipeData;
 import com.gamergaming.taczweaponblueprints.item.*;
 import com.gamergaming.taczweaponblueprints.progression.*;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
 import com.gamergaming.taczweaponblueprints.research.tree.automatic.*;
 
 /** Shared read-only evaluation. Callers keep the supplied knowledge and predicates stable for this evaluation. */
@@ -28,11 +29,16 @@ public final class DetachedResearchEvaluation {
         Objects.requireNonNull(snapshot); Objects.requireNonNull(config);
         var effectiveSnapshot = snapshot.withDomainSettings(config.domainSettings());
         var entries = BlueprintResearchPolicyResolver.entryPointReplacements(effectiveSnapshot, catalog, profile, blocked, exempt);
+        var claimed = knowledge == null || config.maximumUndiscoveredVisibility().revealsExactPolicy()
+                ? Set.<ResourceLocation>of()
+                : ProjectAccess.claimed(effectiveSnapshot, profile, catalog,
+                        blocked == null ? ignored -> false : blocked, exempt == null ? ignored -> false : exempt);
         Map<ResourceLocation, BlueprintResearchPolicy> structural = new HashMap<>();
         Function<ResourceLocation, BlueprintResearchPolicy> structuralResolver = id -> structural.computeIfAbsent(id, key -> {
             var policy = BlueprintResearchPolicyResolver.resolve(effectiveSnapshot, catalog, profile, key, knowledge, blocked, exempt);
             var data = catalog.get(key);
-            return AutomaticWeaponPrerequisiteOverlay.apply(config.apply(policy, tiers), automatic, knowledge, blocked,
+            return AutomaticWeaponPrerequisiteOverlay.apply(
+                    config.applyForMember(policy, tiers, claimed.contains(key)), automatic, knowledge, blocked,
                     config.maximumUndiscoveredVisibility().allowsServerSelection(), catalog::containsKey,
                     exempt, entries, effectiveSnapshot.usesAutomaticWeaponPlacement(profile)
                             && data != null && data.getKind() == BlueprintKind.GUN);

@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/breaching",
+  "kind": "project",
+  "display": {
+    "name": "Breaching Shotguns",
+    "icon": "minecraft:flint",
+    "description": "Learn two close-range shotgun designs, the short double barrel and the M870."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:shotguns",
+    "rank": 1
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:db_short"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:m870"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/field_basics"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 12,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 6
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 4
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

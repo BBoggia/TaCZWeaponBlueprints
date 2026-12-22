@@ -130,8 +130,13 @@ planning work across each server tick, and briefly remembers an exact complex
 general-route failure. These controls are bounded and do not substitute an
 approximate route or weaken any prerequisite.
 
-The action becomes `Unlock N` when more than one blueprint will be
-learned. Selecting and previewing never mutates progression.
+Select a target to see the numbered path and combined cost. Choose
+**Research full path** and expand a row with **+** to see its cost.
+Some servers can show only the total and step count. Selecting a tile,
+opening the review and expanding steps are free. Confirm to buy the entire
+route.
+A cancelled hold requires a fresh press. The client never retries a payment
+automatically.
 
 `CREATE_BLUEPRINT` produces one physical blueprint. With **Require earlier
 research** on, players must meet its prerequisites before printing. With it

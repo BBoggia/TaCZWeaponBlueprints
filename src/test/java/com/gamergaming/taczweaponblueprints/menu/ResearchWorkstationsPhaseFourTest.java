@@ -46,6 +46,6 @@ class ResearchWorkstationsPhaseFourTest {
 
     @Test
     void presentationOnlyCutoverDoesNotChangeTheWireContract() {
-        assertEquals("neoforge-5", NetworkHandler.PROTOCOL_VERSION);
+        assertEquals("neoforge-12", NetworkHandler.PROTOCOL_VERSION);
     }
 }

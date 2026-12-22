@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/automatic_shotgun",
+  "kind": "individual",
+  "display": {
+    "name": "Automatic Shotgun",
+    "icon": "minecraft:dispenser",
+    "description": "Complete the shotgun branch with the AA-12."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:shotguns",
+    "rank": 2
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:aa12"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/breaching"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 8,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 4
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 3
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

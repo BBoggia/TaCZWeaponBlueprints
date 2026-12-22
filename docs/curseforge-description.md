@@ -6,14 +6,18 @@ Learned recipes are saved per player and carry over through death, dimension cha
 
 I use the default progression in my own modpack. You can adjust loot, costs, bench requirements and weapon availability.
 
+## Research several weapons together
+
+Keep Classic for individual blueprints or select **Grouped** to follow six weapon branches. Start with the CZ 75, then choose your next project. Already learned the M9A4? Service Pistols charges only for the P320. Modpack authors can create their own projects, require milestones and restrict selected crafting recipes.
+
 ## Explore, Research, and Craft
 
 - **Find blueprints while exploring.** Loot chests can contain blueprints, Scrap, Research Data, and Blueprint Fragments. Right-click a blueprint to learn its recipe. You can recycle eligible duplicates at a **Blueprint Analyzer**.
 - **Collect and spend Scrap.** Scrap is a physical item you can find, earn from player kills, trade, or spend on research. It follows normal item-drop rules when you die. Servers can also use banked **Research Points (RP)**.
-- **Plan your next unlock.** The Research Bench organizes the **Tech Tree** by branch or weapon type. Press **Ctrl+F** to search, **F** to see the whole tree, or **N** to jump to a blueprint you can afford or inspect a suggestion. Amber tiles mark blueprints you can research now.
-- **Check the cost before spending.** Select a blueprint to see its prerequisites, required bench tier, currency cost, and materials. In direct-learning mode, you can unlock a weapon and its missing prerequisites in one purchase. If the price or route changes while you hold **Research**, the bench asks you to confirm again.
+- **Find a weapon.** Individual blueprints, projects and milestones share one **Tech Tree**. Press **Ctrl+F**, type a weapon name and press **Enter** to see what unlocks it. Press **F** to fit the tree and again to return.
+- **Check the cost before spending.** Select a tile to see rewards, requirements and materials. The numbered path shows what you can learn together. Choose **Research full path** to check the total. Confirm only when you want the whole path.
 - **Research and craft at separate stations.** Three Research Bench tiers unlock blueprints. Three Crafting Workbench levels let you make learned items in TaCZ’s crafting screen. Servers can set research and crafting tier requirements independently, use a single Research Bench, or enable **Portable Research** through the Journal / Research key.
-- **Keep track of what you know.** The **Blueprint Journal** lists discoveries, learned recipes, recent unlocks, and collection progress.
+- **Keep track of what you know.** The **Blueprint Journal** lists discoveries, learned recipes, recent unlocks, and collection progress. Select a blueprint and choose **View in Tech Tree** to explore its branch without spending.
 
 ## Analyze Weapons and Research Data
 
@@ -36,7 +40,7 @@ Both professions have five levels. Players share stock, and restocks keep the sa
 
 ## Design and Configure Progression
 
-Build a Tech Tree with **Research Designer** from the title menu, pause menu or `/researchdesigner`. Add weapons, connect prerequisites, set costs and test a route. Operators can copy the server’s tree. Share the editable project or export a datapack. After enabling the pack, select the exported profile ID in server settings and save.
+Build a Tech Tree with **Research Designer** from the title menu, pause menu or `/researchdesigner`. Add weapons, connect prerequisites, set costs and test a route. Edit a local copy of the current tree or start empty with the server’s items. Operators can review and apply changes to the world or restore a previous version. Share the editable project or export a datapack. After enabling the pack, select the exported profile ID in server settings and save.
 
 Server settings control progression, prices and exemptions. Datapacks can change branches, Blueprint Analyzer rewards, Research Data pools and trades. On NeoForge, **Quick Setup → Pace** offers Relaxed, Normal and Hard presets.
 

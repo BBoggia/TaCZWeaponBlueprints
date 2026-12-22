@@ -1,6 +1,7 @@
 package com.gamergaming.taczweaponblueprints.client;
 
 import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
 import com.gamergaming.taczweaponblueprints.client.ui.UiSheet.TileState;
 import com.gamergaming.taczweaponblueprints.menu.ResearchSelectionPreview;
 import com.gamergaming.taczweaponblueprints.progression.ResearchAffordabilitySnapshot;
@@ -10,6 +11,11 @@ import static com.gamergaming.taczweaponblueprints.client.ResearchTreeSelectedNo
 /** One classification for tiles, hover, guidance, and the selected inspector. Unknown is never ready. */
 final class ResearchSheetReadiness {
     record Result(TileState tile, ResearchTreeSelectedNodePresenter.Message message, int quotedCost) { }
+
+    /** A background classification is never a pending selection. */
+    static boolean checking(boolean pending, Optional<ResourceLocation> selected, ResourceLocation id) {
+        return pending && selected.filter(id::equals).isPresent();
+    }
 
     static Result evaluate(ResearchTreeGraph.Node node, Optional<ResearchSelectionPreview> preview,
             Optional<ResearchAffordabilitySnapshot.Entry> affordability, boolean benchTooLow, boolean directLearning) {
@@ -35,6 +41,7 @@ final class ResearchSheetReadiness {
                 case ROUTE_UNAVAILABLE -> REQUIREMENTS_UNAVAILABLE;
                 case CHECKING -> CHECKING_REQUIREMENTS;
             };
+            if (message == REQUIREMENTS_UNAVAILABLE) return new Result(TileState.OPEN, message, -1);
             return result(message, -1); // A batch reports affordability, not an exact purchase price.
         }
         var message = switch (node.availability()) {

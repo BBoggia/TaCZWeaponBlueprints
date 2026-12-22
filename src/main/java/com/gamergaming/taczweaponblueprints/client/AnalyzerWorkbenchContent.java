@@ -45,6 +45,13 @@ final class AnalyzerWorkbenchContent {
     private static Component fragmentQuantity(int minimum,int maximum) {
         return minimum==1&&maximum==1?text("fragment"):text("fragments",minimum==maximum?Integer.toString(minimum):minimum+"–"+maximum);
     }
+    static boolean guaranteedBlueprint(BlueprintRecyclerPreview preview) {
+        // Legacy analysis always produces a blueprint. Tiered analysis can roll other outcomes.
+        return preview.presentation().weapon()
+                .map(weapon -> weapon.outcomes().filter(o -> o.blueprintWeight() == o.totalWeight()).isPresent())
+                .orElse(true);
+    }
+
     static Overview overview(BlueprintRecyclerPreview p, Optional<Action> action) {
         var rows = new ArrayList<Row>();
         Component heading = text("possible_results"), subtitle = Component.empty();
@@ -101,7 +108,6 @@ final class AnalyzerWorkbenchContent {
                 boolean stack = action.filter(a -> a == Action.REDEEM_STACK).isPresent();
                 long amount = (long)p.pointValue() * (stack ? p.inputCount() : 1);
                 rows.add(new Row(Icon.CURRENCY, text(stack ? "currency_up_to" : "currency_amount", amount), Component.empty()));
-                if (stack) subtitle = text("stack_stops");
             }
             case EMPTY -> { heading = text("insert_item"); subtitle = text("supported_inputs"); }
             case INVALID -> { heading = text("unsupported"); subtitle = text("supported_inputs"); }

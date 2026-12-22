@@ -20,6 +20,19 @@ public final class BlueprintAnalyzerItem extends BlockItem {
         }
     }
 
+    // The model and existing saves keep the root on the right. Anchor the left half
+    // at the player's chosen position and let vanilla validate the actual root.
+    @Override
+    public BlockPlaceContext updatePlacementContext(BlockPlaceContext context) {
+        var root = context.getClickedPos().relative(context.getHorizontalDirection().getClockWise());
+        var shifted = BlockPlaceContext.at(context, root, context.getClickedFace());
+        // A blocked root would redirect the context to the next block on that face.
+        if (!root.equals(shifted.getClickedPos()) || !shifted.canPlace()) return null;
+        var player = context.getPlayer();
+        return player == null || player.mayUseItemAt(root, shifted.getClickedFace(), shifted.getItemInHand())
+                ? shifted : null;
+    }
+
     @Override
     protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
         return BlueprintRecyclerBlock.placeCompleteStructure(
@@ -33,8 +46,6 @@ public final class BlueprintAnalyzerItem extends BlockItem {
             tooltip.add(Component.translatable("item.taczweaponblueprints.station.single").withStyle(ChatFormatting.GRAY));
         else tooltip.add(Component.translatable("item.taczweaponblueprints.blueprint_analyzer.tooltip.tier",
                 ((BlueprintRecyclerBlock) getBlock()).tier().level()).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.taczweaponblueprints.blueprint_analyzer.tooltip.footprint")
-                .withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, level, tooltip, flag);
     }
 }

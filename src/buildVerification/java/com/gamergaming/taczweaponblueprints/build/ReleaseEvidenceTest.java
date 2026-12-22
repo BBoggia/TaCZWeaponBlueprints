@@ -20,7 +20,13 @@ class ReleaseEvidenceTest {
     Path source;
 
     @BeforeEach void fixture() throws Exception {
-        Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'release-evidence-fixture'\n");
+        // Keep the first execution cold even when another invocation populated the TestKit cache.
+        Files.writeString(project.resolve("settings.gradle"), """
+                rootProject.name = 'release-evidence-fixture'
+                buildCache {
+                    local { directory = new File(rootDir, '.fixture-cache') }
+                }
+                """);
         Files.writeString(project.resolve("gradle.properties"), "org.gradle.jvmargs=-Xmx256m\n");
         Files.copy(Path.of(System.getProperty("wrb.releaseEvidenceScript")), project.resolve("release-evidence.gradle"));
         String jars = Arrays.stream(System.getProperty("wrb.fixtureTestClasspath").split(File.pathSeparator))

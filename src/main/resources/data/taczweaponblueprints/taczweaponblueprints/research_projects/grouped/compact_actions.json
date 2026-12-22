@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/compact_actions",
+  "kind": "project",
+  "display": {
+    "name": "Compact Actions",
+    "icon": "minecraft:piston",
+    "description": "Study the unusual actions and magazine layouts of the Vector and P90."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:close_quarters",
+    "rank": 2
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:vector45"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:p90"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/compact_frames"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 12,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 6
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 4
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

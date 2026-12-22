@@ -12,7 +12,7 @@ import net.peanuuutz.tomlkt.Toml;
 
 /** A client-only draft. Hidden legacy values remain intact; only explicit reset changes their defaults. */
 public final class PersonalSettingsSession {
-    public static final List<String> VISIBLE = List.of("techTreeLanes", "holdToResearch", "holdDurationMillis",
+    public static final List<String> VISIBLE = List.of("techTreeLanes", "scrollToPan", "reduceMotion", "showBackgroundGrid", "roomySpacing", "focusedLinks", "holdToResearch", "holdDurationMillis",
             "showResearchPointNotifications");
     public interface Store {
         String read() throws IOException;

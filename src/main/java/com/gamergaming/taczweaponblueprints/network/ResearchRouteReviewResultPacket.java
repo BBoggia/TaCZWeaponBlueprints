@@ -1,6 +1,9 @@
 package com.gamergaming.taczweaponblueprints.network;
 
 import java.util.Optional;
+import java.util.ArrayList;
+import com.gamergaming.taczweaponblueprints.progression.ResearchStepCost;
+import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchCost;
 import com.gamergaming.taczweaponblueprints.menu.ResearchBenchMenu;
 import net.minecraft.network.FriendlyByteBuf;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -28,14 +31,43 @@ public record ResearchRouteReviewResultPacket(ResearchRouteReviewRequestPacket r
         int ordinal = b.readVarInt(); var codes = ResearchBenchMenu.GuidanceResultCode.values();
         if (ordinal < 0 || ordinal >= codes.length) throw new IllegalArgumentException("invalid review result code");
         var code = codes[ordinal];
-        return new ResearchBenchMenu.GuidanceResult(code, code == ResearchBenchMenu.GuidanceResultCode.SUCCESS
-                ? Optional.of(ResearchGuidanceResultPacket.readSnapshot(b)) : Optional.empty());
+        if (code != ResearchBenchMenu.GuidanceResultCode.SUCCESS)
+            return new ResearchBenchMenu.GuidanceResult(code, Optional.empty());
+        var snapshot = ResearchGuidanceResultPacket.readSnapshot(b);
+        int count = b.readVarInt();
+        if (count != 0 && count != snapshot.purchaseIds().size()) throw new IllegalArgumentException("Invalid review length");
+        var steps = new ArrayList<ResearchStepCost>();
+        for (int i = 0; i < count; i++) {
+            int points = b.readVarInt(), size = b.readVarInt();
+            if (size < 0 || size > BlueprintResearchCost.MAX_INGREDIENT_TYPES)
+                throw new IllegalArgumentException("Invalid step materials");
+            var parts = new ArrayList<ResearchStepCost.Part>();
+            for (int j = 0; j < size; j++) parts.add(new ResearchStepCost.Part(b.readVarInt(), b.readVarInt()));
+            steps.add(new ResearchStepCost(points, parts));
+        }
+        return new ResearchBenchMenu.GuidanceResult(code, Optional.of(snapshot), steps);
     }
     public void toBytes(FriendlyByteBuf b) {
         request.toBytes(b); b.writeVarInt(result.code().ordinal());
-        result.snapshot().ifPresent(s -> ResearchGuidanceResultPacket.writeSnapshot(b,s));
+        result.snapshot().ifPresent(s -> {
+            ResearchGuidanceResultPacket.writeSnapshot(b,s);
+            b.writeVarInt(result.steps().size());
+            for (var step : result.steps()) {
+                b.writeVarInt(step.points()).writeVarInt(step.materials().size());
+                for (var part : step.materials()) b.writeVarInt(part.index()).writeVarInt(part.units());
+            }
+        });
     }
     public void handle(IPayloadContext context) {
-        // Older clients can still request this response. The sheet uses the selected research quote.
+        context.enqueueWork(() -> Client.receive(this));
+    }
+
+    private static final class Client {
+        static void receive(ResearchRouteReviewResultPacket packet) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.player != null && mc.player.containerMenu.containerId == packet.request().containerId()
+                    && mc.screen instanceof com.gamergaming.taczweaponblueprints.client.TechTreeSheetScreen screen)
+                screen.acceptRouteReview(packet);
+        }
     }
 }

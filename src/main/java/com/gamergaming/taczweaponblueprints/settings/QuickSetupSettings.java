@@ -13,6 +13,7 @@ public final class QuickSetupSettings {
             case PACE -> SettingsPace.choices().stream().map(SettingsValues::token).toList();
             case AMMO_RESEARCH, ATTACHMENT_RESEARCH -> tokens(ResearchDomainMode.values());
             case RESEARCH_ACCESS -> tokens(StationSetup.ResearchAccess.values());
+            case ANALYZER -> tokens(StationSetup.AnalyzerMode.values());
             case DISCOVERY -> tokens(BlueprintBalancePreset.values());
             case COSTS -> tokens(ResearchCostMode.values());
             default -> List.of(SettingsValues.bool(true), SettingsValues.bool(false));
@@ -42,6 +43,7 @@ public final class QuickSetupSettings {
 
     public static String choiceKey(QuickControl control, String value) {
         String token = SettingsValues.scalar(value);
+        if (control == QuickControl.ANALYZER) return "config.taczweaponblueprints.blueprint.analyzerSetup." + token;
         return "settings.taczweaponblueprints.choice." + switch (control) {
             case PACE -> "pace." + token;
             case AMMO_RESEARCH, ATTACHMENT_RESEARCH -> "domain." + token;

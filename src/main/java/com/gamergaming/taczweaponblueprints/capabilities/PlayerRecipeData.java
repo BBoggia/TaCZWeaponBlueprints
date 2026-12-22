@@ -1,5 +1,6 @@
 package com.gamergaming.taczweaponblueprints.capabilities;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectKnowledge;
 import java.util.Collection;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,6 +22,14 @@ public class PlayerRecipeData implements IPlayerRecipeData {
     /** @deprecated Use {@link PlayerProgressionLimits#MAX_RESOURCE_ID_LENGTH}. */
     @Deprecated
     public static final int MAX_RESOURCE_ID_LENGTH = PlayerProgressionLimits.MAX_RESOURCE_ID_LENGTH;
+
+    private ProjectKnowledge projects = ProjectKnowledge.EMPTY;
+
+    @Override public synchronized ProjectKnowledge projects() { return projects; }
+    @Override public synchronized boolean replaceProjects(ProjectKnowledge state) {
+        projects = java.util.Objects.requireNonNull(state);
+        return true;
+    }
 
     private static final String DATA_VERSION_TAG = "DataVersion";
     private static final String PENDING_RECIPES_TAG = "PendingLegacyRecipes";
@@ -458,6 +467,8 @@ public class PlayerRecipeData implements IPlayerRecipeData {
 
     @Override
     public synchronized void clearRecentUnlockHistory() {
+        if (!projects.recent().isEmpty())
+            projects = new ProjectKnowledge(projects.permissions(), projects.confirmations(), List.of());
         recentUnlockBatches.clear();
         recentUnlockSequence = 0L;
     }
@@ -523,6 +534,7 @@ public class PlayerRecipeData implements IPlayerRecipeData {
     public synchronized CompoundTag serializeNBT() {
         CompoundTag nbt = new CompoundTag();
         nbt.putInt(DATA_VERSION_TAG, PlayerProgressionLimits.DATA_VERSION);
+        if (!projects.equals(ProjectKnowledge.EMPTY)) nbt.put("ResearchProjects", projects.save());
         nbt.put(RECIPES_TAG, writeSortedIds(learnedRecipes));
         // Keep existing saves byte-for-byte compatible when the legacy
         // default already describes exactly which recipes await migration.
@@ -557,6 +569,7 @@ public class PlayerRecipeData implements IPlayerRecipeData {
 
     @Override
     public synchronized void deserializeNBT(CompoundTag nbt) {
+        projects = ProjectKnowledge.EMPTY;
         pendingLegacyRecipes.clear();
         learnedRecipes.clear();
         learnedBlueprints.clear();
@@ -620,6 +633,9 @@ public class PlayerRecipeData implements IPlayerRecipeData {
                     PlayerProgressionLimits.MAX_PROGRESSION_CRITERIA));
         }
 
+        if (dataVersion >= 6 && nbt.contains("ResearchProjects", Tag.TAG_COMPOUND)) {
+            projects = ProjectKnowledge.load(nbt.getCompound("ResearchProjects"));
+        }
         if (dataVersion >= 5 && nbt.contains("ArchivedAnalysisFragments", Tag.TAG_LIST)) {
             var list = nbt.getList("ArchivedAnalysisFragments", Tag.TAG_COMPOUND);
             if (list.size() <= PlayerProgressionLimits.MAX_PERSISTED_PROGRESS_ENTRIES_TO_INSPECT) {

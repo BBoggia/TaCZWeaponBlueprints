@@ -12,6 +12,7 @@ public final class SettingsCatalog {
         BLUEPRINTS("enableBlueprints"), RESEARCH("enableResearch"),
         EARLIER_RESEARCH("requireEarlierResearch"), AMMO_RESEARCH("ammoResearch"),
         ATTACHMENT_RESEARCH("attachmentResearch"), RESEARCH_ACCESS("researchAccess"),
+        ANALYZER("analyzerSetup"),
         CRAFTING_TIERS("progressionPreset", "customEnforceResearchTiers", "customEnforceCraftingTiers"),
         DISCOVERY("balancePreset"), COSTS("researchCostMode"), GUNSMITH("enableGunsmith"), BALLISTICS_RESEARCHER("enableBallisticsResearcher");
         private final List<String> fields;

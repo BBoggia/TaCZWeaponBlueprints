@@ -1,5 +1,6 @@
 package com.gamergaming.taczweaponblueprints.capabilities;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectKnowledge;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,9 @@ import net.minecraft.nbt.CompoundTag;
 import com.gamergaming.taczweaponblueprints.progression.analyzer.AnalysisFragmentCounts;
 
 public interface IPlayerRecipeData {
+    default ProjectKnowledge projects() { return ProjectKnowledge.EMPTY; }
+    default boolean replaceProjects(ProjectKnowledge state) { return false; }
+
     Set<String> getLearnedRecipes();
 
     /** Only unresolved legacy imports may create knowledge from a recipe ID. */

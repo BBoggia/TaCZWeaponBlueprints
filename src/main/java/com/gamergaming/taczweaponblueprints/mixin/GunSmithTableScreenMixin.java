@@ -390,9 +390,11 @@ public abstract class GunSmithTableScreenMixin
                     taczweaponblueprints$accessTimedOut);
             // The native recipe well is 96 x 103 GUI pixels. Leave a margin around the text.
             var reason = font.split(Component.translatable(feedback.reasonKey()), 88);
-            var advice = font.split(Component.translatable(feedback.adviceKey()), 88);
+            var advice = feedback.showAdvice()
+                    ? font.split(Component.translatable(feedback.adviceKey()), 88)
+                    : java.util.List.<net.minecraft.util.FormattedCharSequence>of();
             int lineHeight = font.lineHeight + 1;
-            int textHeight = (reason.size() + advice.size()) * lineHeight + 4;
+            int textHeight = (reason.size() + advice.size()) * lineHeight + (advice.isEmpty() ? 0 : 4);
             int y = yPos - Math.min(46, textHeight / 2);
             graphics.fill(xPos - 48, yPos - 51, xPos + 48, yPos + 51, 0xFF20282E);
             for (var line : reason) {

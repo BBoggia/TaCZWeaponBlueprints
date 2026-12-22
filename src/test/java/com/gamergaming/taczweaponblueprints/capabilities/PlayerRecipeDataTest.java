@@ -21,6 +21,26 @@ import org.junit.jupiter.api.Test;
 class PlayerRecipeDataTest {
 
     @Test
+    void preservesClassicKnowledgeAndPendingRecipeAcrossUpgradeAndResave() throws Exception {
+        try (var stream = getClass().getResourceAsStream("/progression/classic-1.3.14.snbt")) {
+            var saved = net.minecraft.nbt.TagParser.parseTag(
+                    new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            for (int load = 0; load < 2; load++) {
+                var data = new PlayerRecipeData();
+                data.deserializeNBT(saved);
+                assertEquals(50, data.getResearchPoints());
+                assertEquals(Set.of("test:id0"), data.getLearnedBlueprints());
+                assertEquals(Set.of("test:id0"), data.getDiscoveredBlueprints());
+                assertEquals(Set.of("test:recipe/0", "test:pending"), data.getLearnedRecipes());
+                assertEquals(Set.of("test:pending"), data.pendingLegacyRecipes());
+                assertEquals(Map.of("test:id0", 3), data.getArchivedBlueprintFragments());
+                assertEquals(Map.of("test:criterion", 2), data.getProgressionCriteria());
+                saved = data.serializeNBT();
+            }
+        }
+    }
+
+    @Test
     void validatesAndDeduplicatesRecipeIds() {
         PlayerRecipeData data = new PlayerRecipeData();
 

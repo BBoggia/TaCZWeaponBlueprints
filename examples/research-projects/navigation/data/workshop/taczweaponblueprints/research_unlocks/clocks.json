@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "provider": "tacz:item_tag",
+  "output": "workshop:timepieces",
+  "dynamic_tag": true
+}

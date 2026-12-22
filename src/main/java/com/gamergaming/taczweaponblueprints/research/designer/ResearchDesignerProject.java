@@ -9,21 +9,30 @@ import java.util.*;
 
 /** Versioned local document. Never installs definitions or acquires live player/server state. */
 public final class ResearchDesignerProject {
-    public static final int FORMAT = 1, MAX_NODES = 4096, MAX_BRANCHES = 128, MAX_GROUPS = 65536;
+    public static final int FORMAT = 2, MAX_NODES = 4096, MAX_BRANCHES = 128, MAX_GROUPS = 65536;
     private static final Set<String> ROOT_FIELDS = Set.of("format", "project_id", "namespace", "title", "origin",
             "dependencies", "settings_assumptions", "draft", "supporting_resources", "extensions");
     private final ObjectValue source;
+    private final boolean projectFormat;
     private final ResearchDesignerDraft draft;
     private final UUID projectId;
     private final byte[] encoded;
     private final String digest, title, namespace;
 
     private ResearchDesignerProject(JsonObject source, ResearchDesignerDraft draft) {
+        this.projectFormat = source.get("format").getAsInt() == FORMAT;
         this.source = new ObjectValue(source); this.draft = draft;
         this.projectId = UUID.fromString(DesignerJson.string(source.get("project_id")));
         this.encoded = DesignerJson.bytes(source, DesignerJson.PROJECT_BYTES);
         this.digest = DesignerJson.digest(encoded);
         this.title = string(source, "title"); this.namespace = string(source, "namespace");
+    }
+    public boolean supportsProjects() { return projectFormat; }
+    public ResearchDesignerProject upgradeCopy() {
+        var copy = copyAs(UUID.randomUUID()).json();
+        copy.addProperty("format", FORMAT);
+        if (!supportsProjects()) copy.getAsJsonObject("draft").add("projects", new JsonArray());
+        return fromJson(copy);
     }
     public UUID projectId() { return projectId; }
     public String title() { return title; }
@@ -48,7 +57,7 @@ public final class ResearchDesignerProject {
         JsonObject root = DesignerJson.parse(bytes, DesignerJson.PROJECT_BYTES);
         List<String> reasons = new ArrayList<>();
         long format = DesignerJson.integer(root.get("format"));
-        if (format != FORMAT) reasons.add("unsupported_version");
+        if (format != 1 && format != FORMAT) reasons.add("unsupported_version");
         if (!ROOT_FIELDS.containsAll(root.keySet())) reasons.add("unknown_project_field");
         if (!reasons.isEmpty()) return new Opened(new ObjectValue(root), Optional.empty(), reasons);
         keys(root, ROOT_FIELDS, ROOT_FIELDS);
@@ -89,7 +98,40 @@ public final class ResearchDesignerProject {
         }
         object(root, "settings_assumptions");
         JsonObject d = object(root, "draft");
-        keys(d, Set.of("profile", "tree", "nodes"), Set.of("profile", "tree", "nodes"));
+        var fields = format == 1 ? Set.of("profile", "tree", "nodes") : Set.of("profile", "tree", "nodes", "projects");
+        keys(d, fields, format == 1 ? fields : Set.of("profile", "tree", "nodes", "projects", "inherited_requirements"));
+        var projects = new ArrayList<ObjectValue>();
+        if (format == FORMAT) {
+            if (array(d, "projects").size() > MAX_NODES) throw new IllegalArgumentException("Too many research projects");
+            for (var entry : array(d, "projects")) {
+                var definition = entry.getAsJsonObject();
+                sourceVersion(definition, 1, reasons);
+                if (reasons.isEmpty()) ResearchDefinitionCodecs.PROJECT.parse(JsonOps.INSTANCE, definition).error().ifPresent(error -> {
+                    if (error.message().contains("unknown field(s)")) reasons.add("unsupported_source_field");
+                    else throw new IllegalArgumentException("Invalid research node. " + error.message());
+                });
+                projects.add(new ObjectValue(definition));
+            }
+        }
+        if (d.has("inherited_requirements") && reasons.isEmpty()) {
+            var inherited = object(d, "inherited_requirements");
+            var remaining = new HashSet<>(inherited.keySet());
+            for (var project : projects) {
+                var definition = project.json();
+                var id = definition.get("id").getAsString();
+                if (!remaining.remove(id)) continue;
+                var groups = definition.getAsJsonArray("requirements");
+                var recorded = array(inherited, id);
+                if (groups == null || recorded.size() > groups.size()) throw new IllegalArgumentException("Invalid inherited prerequisites");
+                for (var group : recorded) {
+                    if (!groups.contains(group)) throw new IllegalArgumentException("Unknown inherited prerequisite");
+                    for (var term : group.getAsJsonArray())
+                        if (!"blueprint".equals(term.getAsJsonObject().get("type").getAsString()))
+                            throw new IllegalArgumentException("Only blueprint requirements can be inherited");
+                }
+            }
+            if (!remaining.isEmpty()) throw new IllegalArgumentException("Unknown project for inherited prerequisites");
+        }
         var profile = resource(object(d, "profile")); var tree = resource(object(d, "tree"));
         if (!profile.id().startsWith(namespace + ":") || !tree.id().startsWith(namespace + ":"))
             throw new IllegalArgumentException("Managed resources must use the project namespace");
@@ -149,7 +191,7 @@ public final class ResearchDesignerProject {
             inspectSupporting(string(r, "kind"), object(r, "definition"), reasons);
         }
         if (reasons.isEmpty()) integralSourceUnits(root);
-        var project = new ResearchDesignerProject(root, new ResearchDesignerDraft(profile, tree, nodes));
+        var project = new ResearchDesignerProject(root, new ResearchDesignerDraft(profile, tree, nodes, projects));
         return new Opened(new ObjectValue(root), reasons.isEmpty() ? Optional.of(project) : Optional.empty(), reasons.stream().distinct().toList());
     }
     public static ResearchDesignerProject fromJson(JsonObject source) {
@@ -188,6 +230,7 @@ public final class ResearchDesignerProject {
     }
     private static void inspectSupporting(String kind, JsonObject definition, List<String> reasons) {
         switch (kind) {
+            case "research_unlocks" -> { sourceVersion(definition, 1, reasons); inspect(ResearchDefinitionCodecs.UNLOCK, definition, reasons); }
             case "research_profiles" -> { sourceVersion(definition, 5, reasons); inspect(BlueprintResearchProfile.CODEC, definition, reasons); }
             case "research_rules" -> { sourceVersion(definition, 5, reasons); inspect(BlueprintResearchRule.CODEC, definition, reasons); }
             case "research_tech_trees" -> { sourceVersion(definition, 3, reasons); inspect(ResearchTechTreeDefinition.CODEC, definition, reasons); }

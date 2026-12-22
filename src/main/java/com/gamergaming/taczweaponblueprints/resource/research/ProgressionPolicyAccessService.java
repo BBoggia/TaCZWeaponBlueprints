@@ -16,6 +16,26 @@ public final class ProgressionPolicyAccessService {
     private ProgressionPolicyAccessService() {
     }
 
+    /** Compiled metadata only. Grouped actions are not part of the Classic purchase protocol. */
+    public static Optional<com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogPublication> currentResearchCatalog() {
+        if (com.gamergaming.taczweaponblueprints.villager.stock.StockPublicationCoordinator.pending()) return Optional.empty();
+        return captureCurrent().flatMap(context -> BlueprintProgressionPolicyManager.INSTANCE.catalogFor(context.policy())
+                .filter(catalog -> catalog.activeProfile().equals(context.profileId())));
+    }
+
+    /** Starting grants run inside successful reload synchronization, before the transfer barrier settles. */
+    public static Optional<com.gamergaming.taczweaponblueprints.research.catalog.ResolvedResearchCatalog> catalogForAcquisition() {
+        // Called for each loot, trade and Research Data candidate. The catalog is published
+        // with the policy, so this lookup need not compare the entire crafting key set.
+        var manager = BlueprintProgressionPolicyManager.INSTANCE;
+        var policy = manager.publication();
+        if (!policy.snapshot().matches(BlueprintDataManager.SERVER.catalogPublication().revision(),
+                BlueprintResearchDataManager.INSTANCE.publication().revision())) return Optional.empty();
+        return manager.catalogFor(policy)
+                .filter(catalog -> catalog.activeProfile().equals(ModConfigs.BLUEPRINT.progressionSnapshot().activeProfileId()))
+                .flatMap(com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogPublication::active);
+    }
+
     public static Optional<Context> acquire(Mode mode) {
         if (mode == null) {
             throw new IllegalArgumentException("progression policy access mode cannot be null");

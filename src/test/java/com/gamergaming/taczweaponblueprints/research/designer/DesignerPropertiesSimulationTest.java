@@ -62,6 +62,52 @@ class DesignerPropertiesSimulationTest {
         assertThrows(IllegalArgumentException.class, () -> DesignerCapturedSettings.read(BlueprintProgressionConfigSnapshot.class, json));
     }
 
+    @Test
+    void classicPurchasesRespectExistingKnowledgeAcrossEveryOwnershipSubset() {
+        for (boolean earlier : List.of(true, false)) {
+            var f = fixture("inclusive_or", false, true, earlier);
+            var ids = f.context.catalog().keySet().stream().sorted().toList();
+            assertEquals(5, ids.size());
+            var currency = DesignerCapturedSettings.progression(f.context.capture(), f.candidate.profile()).currencyPolicy();
+            for (int mask = 0; mask < (1 << ids.size()); mask++) {
+                var known = new HashSet<String>();
+                for (int i = 0; i < ids.size(); i++) {
+                    if ((mask & (1 << i)) != 0) known.add(ids.get(i).toString());
+                }
+                for (var mode : TreeResearchResultMode.values()) {
+                    var state = funded(f, mode, known);
+                    for (var target : ids) {
+                        var result = DesignerSimulation.evaluate(f.candidate, f.context, state, Optional.of(target));
+                        String context = mode + " earlier=" + earlier + " known=" + known + " target=" + target;
+                        if (known.contains(target.toString())) {
+                            assertFalse(result.ready(), context);
+                            assertTrue(result.quote().isEmpty(), context);
+                            assertTrue(result.unlocks().isEmpty(), context);
+                            continue;
+                        }
+                        var policies = result.evaluation().policies();
+                        boolean eligible = mode.learnsDirectly() || !earlier || policies.get(target).prerequisitesSatisfied();
+                        assertEquals(eligible, result.ready(), context);
+                        if (!eligible) continue;
+
+                        var unlocks = result.unlocks();
+                        assertEquals(target, unlocks.get(unlocks.size() - 1), context);
+                        assertEquals(unlocks.size(), new HashSet<>(unlocks).size(), context);
+                        assertTrue(unlocks.stream().noneMatch(id -> known.contains(id.toString())), context);
+                        if (!earlier || !mode.learnsDirectly()) assertEquals(List.of(target), unlocks, context);
+                        int price = unlocks.stream().mapToInt(id -> policies.get(id).researchCost().points()).sum();
+                        assertEquals(price, result.quote().orElseThrow().pointCost(), context);
+                        var after = DesignerSimulation.unlock(result, currency);
+                        var expected = new HashSet<>(known);
+                        if (mode.learnsDirectly()) unlocks.forEach(id -> expected.add(id.toString()));
+                        assertEquals(expected, after.learned(), context);
+                        assertEquals(mode.learnsDirectly() ? List.of() : List.of(target.toString()), after.outputs(), context);
+                    }
+                }
+            }
+        }
+    }
+
     @Test void optionalPurchasesKeepAuthoredStructureAndGiveOnlyTheChosenResult() {
         var f = fixture("inclusive_or", false, true, false);
         var target = ResearchDesignerContractTest.id("designer_fixture:end");

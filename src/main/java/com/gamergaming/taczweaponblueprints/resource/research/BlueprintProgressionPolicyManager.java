@@ -1,5 +1,11 @@
 package com.gamergaming.taczweaponblueprints.resource.research;
 
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogCompiler;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogInputs;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogPublication;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchNodeDefinition.Acquisition;
+import com.gamergaming.taczweaponblueprints.research.catalog.UnlockKey;
+import java.util.function.Supplier;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -26,6 +32,7 @@ public final class BlueprintProgressionPolicyManager {
     public static final BlueprintProgressionPolicyManager INSTANCE =
             new BlueprintProgressionPolicyManager();
 
+    private long lastPublishedRevision;
     private volatile IndexedPolicy current = IndexedPolicy.EMPTY;
     private volatile Optional<String> lastFailure = Optional.empty();
     private volatile Optional<RebuildKey> lastFailedKey = Optional.empty();
@@ -42,6 +49,18 @@ public final class BlueprintProgressionPolicyManager {
             AutomaticWeaponEvidenceManager.Publication evidence,
             BlueprintAmmoAssociationManager.Publication associations,
             ResearchFeatureConfigSnapshot config) {
+        return rebuild(research, researchRevision, catalog, catalogRevision, automatic, evidence, associations, config, null);
+    }
+
+    public synchronized boolean rebuild(
+            BlueprintResearchSnapshot research,
+            long researchRevision,
+            Map<ResourceLocation, BlueprintData> catalog,
+            long catalogRevision,
+            AutomaticWeaponPlacementCandidateManager.Publication automatic,
+            AutomaticWeaponEvidenceManager.Publication evidence,
+            BlueprintAmmoAssociationManager.Publication associations,
+            ResearchFeatureConfigSnapshot config, Supplier<ResearchCatalogInputs> catalogInputs) {
         if (research == null || catalog == null || automatic == null
                 || evidence == null || associations == null || config == null) {
             throw new IllegalArgumentException("progression policy manager inputs cannot be null");
@@ -97,8 +116,54 @@ public final class BlueprintProgressionPolicyManager {
                     automatic.revision(),
                     evidence.revision(),
                     associations.revision(),
-                    PublicationRevision.next(current.policy().revision()));
-            current = new IndexedPolicy(publication, config, advancementIds(snapshot, craftingSnapshot));
+                    PublicationRevision.next(lastPublishedRevision));
+            if (catalogInputs == null && !research.definitions().isEmpty()) {
+                throw new IllegalArgumentException("Research definitions require catalog inputs");
+            }
+            var inputs = Optional.ofNullable(catalogInputs)
+                    .map(source -> java.util.Objects.requireNonNull(source.get(), "Missing research catalog inputs"));
+            var resolved = inputs.map(source -> ResearchCatalogCompiler.compile(
+                    publication.revision(), research, catalog, snapshot, automatic, source, current.catalog()));
+            var prior = current.catalog();
+            current = new IndexedPolicy(publication, config, advancementIds(snapshot, craftingSnapshot), resolved);
+            resolved.ifPresent(next -> {
+                var before = prior.map(ResearchCatalogPublication::managed).orElse(Map.of());
+                var added = new java.util.TreeSet<>(next.managed().keySet());
+                added.removeAll(before.keySet());
+                var removed = new java.util.TreeSet<>(before.keySet());
+                removed.removeAll(next.managed().keySet());
+                if (!added.isEmpty() || !removed.isEmpty())
+                    TaCZWeaponBlueprints.LOGGER.info("Managed recipes added {} {} and removed {} {} (first 16 each)",
+                            added.size(), added.stream().limit(16).toList(), removed.size(), removed.stream().limit(16).toList());
+            });
+            lastPublishedRevision = publication.revision();
+            resolved.ifPresent(value -> value.unavailable().forEach((unlock, reason) ->
+                    TaCZWeaponBlueprints.LOGGER.warn("Research permission {} unavailable. {}", unlock, reason)));
+            if (!research.definitions().isEmpty()) {
+                resolved.flatMap(ResearchCatalogPublication::active).ifPresent(graph -> {
+                    var settings = inputs.orElseThrow().config();
+                    boolean capped = !settings.maximumUndiscoveredVisibility().revealsExactPolicy();
+                    boolean warned = false;
+                    for (var node : graph.nodes().values()) {
+                        if (node.definition().isEmpty() || !node.available()) continue;
+                        var def = node.definition().orElseThrow();
+                        if (capped && !warned && def.grants().stream().anyMatch(g ->
+                                g.key().type() == UnlockKey.Type.BLUEPRINT
+                                && (!settings.discoveryTrackingEnabled() || def.acquisitionOf(g.key()) == Acquisition.RESEARCH_ONLY))) {
+                            TaCZWeaponBlueprints.LOGGER.warn("Projects in {} may be unreachable with limited blueprint visibility. "
+                                    + "Provide discovery for every reward or use Full Details.", graph.profile());
+                            warned = true;
+                        }
+                        if (def.grants().stream().anyMatch(g -> def.acquisitionOf(g.key())
+                                == Acquisition.BLUEPRINT_ONLY))
+                            TaCZWeaponBlueprints.LOGGER.warn("Verify an independent source for Blueprint Only rewards in {}", node.identity());
+                        if (!def.options().free() && node.cost().points() == 0 && node.cost().ingredients().isEmpty())
+                            TaCZWeaponBlueprints.LOGGER.warn("No active research cost for {}. Check cost channels or select free.", node.identity());
+                    }
+                });
+                TaCZWeaponBlueprints.LOGGER.info("Compiled research catalog at revision {} with {} explicit nodes and {} permission definitions",
+                        publication.revision(), research.definitions().projects().size(), research.definitions().unlocks().size());
+            }
             lastFailure = Optional.empty();
             lastFailedKey = Optional.empty();
             int included = snapshot.diagnosticsByProfile().values().stream()
@@ -221,13 +286,24 @@ public final class BlueprintProgressionPolicyManager {
         if (current != indexed || !indexed.policy().policyShape().orElseThrow().equals(liveConfig.policyShape())) {
             return false;
         }
-        current = new IndexedPolicy(indexed.policy(), liveConfig, indexed.advancementIds());
+        current = new IndexedPolicy(indexed.policy(), liveConfig, indexed.advancementIds(), indexed.catalog());
         return true;
     }
 
     private record IndexedPolicy(Publication policy, ResearchFeatureConfigSnapshot config,
-            Map<ResourceLocation, Set<ResourceLocation>> advancementIds) {
-        private static final IndexedPolicy EMPTY = new IndexedPolicy(Publication.EMPTY, null, Map.of());
+            Map<ResourceLocation, Set<ResourceLocation>> advancementIds, Optional<ResearchCatalogPublication> catalog) {
+        private static final IndexedPolicy EMPTY = new IndexedPolicy(Publication.EMPTY, null, Map.of(), Optional.empty());
+    }
+
+    /** Never pair a stale policy handle with a newer graph or expose live bindings after a failed rebuild. */
+    public Optional<ResearchCatalogPublication> catalogFor(Publication expected) {
+        var indexed = current;
+        return indexed.policy() == expected && lastFailure.isEmpty() ? indexed.catalog() : Optional.empty();
+    }
+
+    /** Retain the restricted IDs during recovery. A failed publication cannot authorize a craft. */
+    public Optional<ResearchCatalogPublication> gridRestrictions() {
+        return current.catalog().filter(catalog -> !catalog.grid().isEmpty());
     }
 
     public Publication publication() {
@@ -238,7 +314,21 @@ public final class BlueprintProgressionPolicyManager {
         return lastFailure;
     }
 
+    /** A later reload listener can still reject a provisional permission meaning. */
+    public synchronized Runnable captureRollback() {
+        IndexedPolicy committed = current;
+        return () -> restore(committed);
+    }
+
+    private synchronized void restore(IndexedPolicy committed) {
+        current = committed;
+        // Retain the last generation number. Recovery rechecks outputs against live recipes.
+        lastFailure = Optional.of("Revalidating research after an aborted reload");
+        lastFailedKey = Optional.empty();
+    }
+
     public synchronized void clear() {
+        lastPublishedRevision = 0L;
         current = IndexedPolicy.EMPTY;
         lastFailure = Optional.empty();
         lastFailedKey = Optional.empty();

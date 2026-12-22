@@ -163,7 +163,7 @@ public final class ResearchIngredientPlanner {
                 .orElse(false);
     }
 
-    static boolean matches(ItemStack stack, Requirement ingredient) {
+    public static boolean matches(ItemStack stack, Requirement ingredient) {
         if (stack == null || stack.isEmpty() || ingredient == null) {
             return false;
         }

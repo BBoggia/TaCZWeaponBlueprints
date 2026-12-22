@@ -82,7 +82,7 @@ class SettingsBaselineTest {
     }
     @Test void allConstructorDefaultsMatchTheFixed139Snapshots() throws Exception {
         assertEquals(Toml.Default.parseToTomlTable(fixture("defaults")), Toml.Default.parseToTomlTable(ConfigApi.serializeConfig(new BlueprintConfig()).get()));
-        assertEquals(Toml.Default.parseToTomlTable(fixture("personal-defaults")), Toml.Default.parseToTomlTable(ConfigApi.serializeConfig(new ResearchTreeClientConfig()).get()));
+        assertEquals(Toml.Default.parseToTomlTable(fixture("personal-defaults") + "\nscrollToPan = false\nroomySpacing = false\nfocusedLinks = false\n"), Toml.Default.parseToTomlTable(ConfigApi.serializeConfig(new ResearchTreeClientConfig()).get()));
     }
     @Test void authoredValuesAndDormantSettingsMatchThe139Baseline() throws Exception {
         var custom = load("custom-current");

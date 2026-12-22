@@ -35,6 +35,10 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            // Direct multiplayer launches may never initialize the title screen.
+            var mod = net.neoforged.fml.ModList.get().getModContainerById(TaCZWeaponBlueprints.MODID).orElseThrow();
+            mod.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
+                    (container, parent) -> new com.gamergaming.taczweaponblueprints.client.settings.SettingsLandingScreen(parent));
             com.gamergaming.taczweaponblueprints.client.settings.SettingsScreens.register();
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.RESEARCH_BENCH.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(

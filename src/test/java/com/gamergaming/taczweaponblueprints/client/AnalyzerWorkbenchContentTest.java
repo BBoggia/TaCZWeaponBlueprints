@@ -35,6 +35,12 @@ class AnalyzerWorkbenchContentTest {
         assertEquals(List.of(AnalyzerWorkbenchContent.Icon.CURRENCY), icons(p, RECOVER));
     }
 
+    @Test void onlyGuaranteedRollsPromiseACopy() {
+        assertTrue(AnalyzerWorkbenchContent.guaranteedBlueprint(weapon(new AnalyzerOutcomeTable(7, 0, 0, 0, 0))));
+        assertFalse(AnalyzerWorkbenchContent.guaranteedBlueprint(weapon(new AnalyzerOutcomeTable(7, 3, 0, 1, 2))));
+        assertFalse(AnalyzerWorkbenchContent.guaranteedBlueprint(weapon(new AnalyzerOutcomeTable(7, 0, 3, 0, 0))));
+    }
+
     @Test void WeaponOverviewOmitsImpossibleOutcomesButPreservesNoResultChance() {
         assertEquals(List.of(AnalyzerWorkbenchContent.Icon.BLUEPRINT), icons(weapon(new AnalyzerOutcomeTable(100, 0, 0, 0, 0)), ANALYZE));
         var p = weapon(new AnalyzerOutcomeTable(0, 3, 1, 2, 2));
@@ -93,6 +99,7 @@ class AnalyzerWorkbenchContentTest {
                 1_000_000_000, 0, 1_000_000_000, Optional.empty(), Optional.of(ResearchDataRedemptionService.Status.SUCCESS));
         var selected = Optional.of(Action.REDEEM_STACK);
         assertEquals(64, AnalyzerWorkbenchContent.cost(p, selected).input());
+        assertTrue(AnalyzerWorkbenchContent.overview(p, selected).subtitle().getString().isEmpty());
         var label = AnalyzerWorkbenchContent.overview(p, selected).rows().get(0).label();
         assertEquals(64_000_000_000L, ((net.minecraft.network.chat.contents.TranslatableContents) label.getContents()).getArgs()[0]);
     }

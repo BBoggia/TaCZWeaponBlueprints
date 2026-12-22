@@ -564,6 +564,7 @@ public class BlueprintConfig extends Config {
 
     private transient volatile BlueprintProgressionConfigSnapshot progressionSnapshot;
     private transient volatile BlueprintAccessConfigSnapshot accessSnapshot;
+    private transient volatile java.util.Set<String> catalogBlacklist = java.util.Set.of();
     private transient volatile ResearchPointAwardConfigSnapshot awardSnapshot;
     private transient volatile ResearchFeatureConfigSnapshot researchFeatureSnapshot;
     private transient volatile MagazineProgressionSettings magazineSettings;
@@ -619,6 +620,9 @@ public class BlueprintConfig extends Config {
 
     @Override
     public void onUpdateServer(ServerUpdateContext context) {
+        var previousProgression = progressionSnapshot;
+        var previousAccess = accessSnapshot;
+        var previousBlacklist = catalogBlacklist;
         ResearchFeatureConfigSnapshot previousResearchFeatures = researchFeatureSnapshot;
         normalizeAndPublish();
         ResearchFeatureConfigSnapshot currentResearchFeatures = researchFeatureSnapshot;
@@ -629,7 +633,9 @@ public class BlueprintConfig extends Config {
                 .INSTANCE.refreshDomainSettings(progressionSnapshot.domainSettings());
         if (domainsChanged) {
             BlueprintDataManager.SERVER.rebuildDerivedPublicationsFromRetainedCatalog();
-        } else if (policyShapeChanged || ProgressionPolicyAccessService.acquire(
+        } else if (policyShapeChanged || !progressionSnapshot.equals(previousProgression)
+                || !accessSnapshot.equals(previousAccess) || !catalogBlacklist.equals(previousBlacklist)
+                || ProgressionPolicyAccessService.acquire(
                 ProgressionPolicyAccessService.Mode.CURRENT_ONLY).isEmpty()) {
             BlueprintDataManager.SERVER.rebuildProgressionPolicy();
         }
@@ -877,6 +883,10 @@ public class BlueprintConfig extends Config {
                         researchDataAllowLearned.get(), researchDataAllowUndiscovered.get()));
         progressionSnapshot = BlueprintProgressionConfigSnapshot.from(this);
         accessSnapshot = BlueprintAccessConfigSnapshot.from(this);
+        var blocked = new java.util.HashSet<String>(gunBlacklist.get());
+        blocked.addAll(ammoBlacklist.get());
+        blocked.addAll(attachmentBlacklist.get());
+        catalogBlacklist = java.util.Set.copyOf(blocked);
         awardSnapshot = ResearchPointAwardConfigSnapshot.from(this, progressionSnapshot);
         researchFeatureSnapshot = ResearchFeatureConfigSnapshot.from(this);
         magazineSettings = MagazineProgressionSettings.from(this);

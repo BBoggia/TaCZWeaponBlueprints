@@ -29,6 +29,10 @@ public final class ResearchDesignerProjectStore {
                          Optional<String> savedDigest, Optional<String> recoveryDigest, View view, List<String> notices) {
         public Loaded { notices = List.copyOf(notices); }
         public boolean readOnly() { return document.map(ResearchDesignerProject.Opened::readOnly).orElse(false) || notices.contains("unsupported_recovery"); }
+        public boolean hasDraft() {
+            return recovery.filter(cp -> !cp.pendingInputs().isEmpty()
+                    || !savedDigest.filter(cp.project().digest()::equals).isPresent()).isPresent();
+        }
         /** Explicit recovery choice; a caller can inspect notices and choose the saved document instead. */
         public ResearchDesignerSession session(boolean recover) {
             if (readOnly()) throw new IllegalStateException("Unsupported document is read-only");
@@ -119,14 +123,53 @@ public final class ResearchDesignerProjectStore {
         });
     }
     public ResearchDesignerSession saveAs(ResearchDesignerSession original) throws IOException {
+        return saveAs(original, false);
+    }
+    public ResearchDesignerSession saveAs(ResearchDesignerSession original, boolean upgrade) throws IOException {
         Checkpoint old = original.checkpoint();
-        var project = old.project().copyAs(UUID.randomUUID());
+        var project = upgrade ? old.project().upgradeCopy() : old.project().copyAs(UUID.randomUUID());
         var pending = old.pendingInputs().stream().map(input -> input.key().objectId().equals(old.project().projectId().toString())
                 ? new PendingInput(new InputKey(project.projectId().toString(), input.key().pointer()), input.text()) : input).toList();
         var copy = new Checkpoint(project, pending, old.sequence(), Optional.empty(), Optional.empty());
         String digest = save(copy); var result = ResearchDesignerSession.restore(copy, Optional.of(copy.project().digest()), Optional.of(digest)); result.view(original.view());
         return result;
     }
+    /** Reject a stale browser action, including one from a different open editor. */
+    public Loaded unchanged(UUID id, Optional<String> saved, Optional<String> backup) throws IOException {
+        var current = load(id);
+        if (current.readOnly() || !current.savedDigest().equals(saved) || !current.recoveryDigest().equals(backup))
+            throw new IOException("Project changed on disk. Reopen the project list.");
+        return current;
+    }
+
+    /** Move the complete local project, never its shared capture or exported files. */
+    public void trash(Checkpoint checkpoint) throws IOException {
+        locked(checkpoint.project().projectId(), directory -> {
+            checkBaseline(directory, checkpoint);
+            var trash = root.resolveSibling("trash");
+            ensureDirectories(root.getRoot(), trash);
+            Files.move(directory, trash.resolve(directory.getFileName() + "-" + UUID.randomUUID()));
+            return null;
+        });
+    }
+
+    /** Keep the saved document untouched. A never-saved draft has no document to restore. */
+    public void discard(Checkpoint checkpoint) throws IOException {
+        if (checkpoint.savedDigest().isEmpty()) {
+            if (checkpoint.recoveryDigest().isPresent()) trash(checkpoint);
+            return;
+        }
+        locked(checkpoint.project().projectId(), directory -> {
+            checkBaseline(directory, checkpoint);
+            var loaded = loadLocked(directory, checkpoint.project().projectId());
+            if (loaded.hasDraft()) {
+                var saved = loaded.session(false).checkpoint();
+                write(directory, "recovery.json", encodeRecovery(saved));
+            }
+            return null;
+        });
+    }
+
     public void saveView(UUID projectId, View view) throws IOException {
         locked(projectId, directory -> { write(directory, "view.json", encodeView(view)); return null; });
     }

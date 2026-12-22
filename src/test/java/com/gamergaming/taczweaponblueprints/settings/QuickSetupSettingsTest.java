@@ -95,6 +95,21 @@ class QuickSetupSettingsTest {
         }
     }
 
+    @Test void analyzerChoiceOnlyStagesStationModeAndDiscardRestoresIt() {
+        var config = new BlueprintConfig();
+        var draft = draft(config);
+        var control = QuickControl.ANALYZER;
+        var original = QuickSetupSettings.selected(control, summary(draft));
+        var other = QuickSetupSettings.choices(control).stream().filter(choice -> !choice.equals(original))
+                .findFirst().orElseThrow();
+        QuickSetupSettings.select(draft, control, other);
+        assertEquals(Set.of("analyzerSetup"), draft.proposedChanges().keySet());
+        assertEquals(other, QuickSetupSettings.selected(control, summary(draft)));
+        assertEquals(original, SettingsValues.token(config.stationSetup().analyzer()));
+        draft.discard();
+        assertEquals(original, QuickSetupSettings.selected(control, summary(draft)));
+    }
+
     @Test void quickPrerequisiteChoiceEditsOneFieldAndRespectsResearchAvailability() {
         var config = new BlueprintConfig();
         var draft = draft(config);

@@ -107,16 +107,25 @@ final class FeatureClientVerification {
             field.setAccessible(true);
             var inspector = (net.minecraft.client.gui.components.AbstractWidget) field.get(sheet);
             require(inspector.visible, "keyboard selection opens the inspector");
-            controls.get(2).onPress();
-            require(!inspector.visible, "switching domains clears the previous inspector");
+            // The narrow inspector is modal. Dismiss it before using the toolbar again.
+            sheet.keyPressed(256, 0, 0);
+            sheet.keyReleased(256, 0, 0);
+            require(!inspector.visible, "Escape closes the narrow inspector");
             var domain = TechTreeSheetScreen.class.getDeclaredField("domain");
             domain.setAccessible(true);
+            var original = domain.get(sheet);
+            pressAt(sheet, controls.get(2));
             var active = domain.get(sheet);
+            require(active != original && !inspector.visible, "the third category opens without stale details");
+            pressAt(sheet, controls.get(4));
             var group = sheet.children().stream().filter(net.minecraft.client.gui.components.Button.class::isInstance)
                     .map(net.minecraft.client.gui.components.Button.class::cast)
-                    .filter(button -> button.getX() == controls.get(3).getX() && button.getY() == 4)
-                    .findFirst().orElseThrow();
-            group.onPress();
+                    .filter(button -> button.visible && button.active)
+                    .min(Comparator.comparingInt(button -> button.getY())).orElseThrow();
+            pressAt(sheet, group);
+            require(savedLanes != preferences.techTreeLanes.get(), "view options changes the saved lane preference");
+            sheet.keyPressed(256, 0, 0);
+            sheet.keyReleased(256, 0, 0);
             require(active == domain.get(sheet) && !inspector.visible, "changing lane grouping keeps the active domain");
         } finally {
             preferences.chooseTechTreeLanes(savedLanes);
@@ -159,5 +168,12 @@ final class FeatureClientVerification {
             }
             image.writeToFile(Path.of("feature-"+name+".png"));
         }
+    }
+
+    private static void pressAt(TechTreeSheetScreen sheet, net.minecraft.client.gui.components.Button button) {
+        int x = button.getX() + button.getWidth()/2;
+        int y = button.getY() + button.getHeight()/2;
+        require(sheet.mouseClicked(x,y,0), "toolbar click reaches the live screen");
+        sheet.mouseReleased(x,y,0);
     }
 }

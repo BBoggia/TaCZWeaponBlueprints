@@ -61,4 +61,51 @@ class ResearchPurchaseConfirmationTest {
             else { hold.validate(quote); assertTrue(hold.advance(quote,700).isPresent()); }
         }
     }
+
+    @Test void activationNeedsReleaseEvenAcrossAChangedQuoteOrRetry() {
+        for (int key : new int[]{257,335,32}) {
+            var input = new ResearchPurchaseConfirmation();
+            assertTrue(input.keyPressed(key));
+            input.cancel();
+            assertFalse(input.keyPressed(key));
+            input.release(); // End of a hold is not itself a physical key release.
+            assertFalse(input.keyPressed(key));
+            assertTrue(input.keyPressed(264));
+            input.keyReleased(key);
+            assertTrue(input.keyPressed(key));
+        }
+    }
+
+    @Test void releasingOneEnterDoesNotRearmTheOther() {
+        var input = new ResearchPurchaseConfirmation();
+        assertTrue(input.keyPressed(257));
+        assertFalse(input.keyPressed(335));
+        input.keyReleased(257);
+        assertFalse(input.keyPressed(335));
+        input.keyReleased(335);
+        assertTrue(input.keyPressed(335));
+    }
+
+    @Test void changingKeysCannotFinishAKeyboardHoldOrRearmBeforeRelease() {
+        var target = ResourceLocation.tryParse("test:target");
+        var token = java.util.UUID.randomUUID();
+        for (int interrupt : new int[]{70, 258, 335, 32, 256}) {
+            var input = new ResearchPurchaseConfirmation();
+            input.keyPressed(257);
+            input.beginToken(target, token, true, 10, 500);
+            assertEquals(257, input.activationKey());
+            input.keyPressed(interrupt);
+            assertFalse(input.advanceToken(token, 600));
+            assertFalse(input.keyPressed(257));
+            input.keyReleased(interrupt);
+            input.keyReleased(257);
+            input.release();
+            assertTrue(input.keyPressed(335));
+            input.beginToken(target, token, true, 700, 500);
+            assertEquals(335, input.activationKey());
+            assertFalse(input.keyPressed(335));
+            assertTrue(input.advanceToken(token, 1200));
+            assertFalse(input.advanceToken(token, 1300));
+        }
+    }
 }

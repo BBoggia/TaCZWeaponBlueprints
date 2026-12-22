@@ -2,7 +2,7 @@ package com.gamergaming.taczweaponblueprints.client.designer;
 
 import java.nio.file.*;
 import java.util.*;
-import com.google.gson.*;
+import com.gamergaming.taczweaponblueprints.client.designer.DesignerExportReview.Section;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
@@ -14,7 +14,9 @@ import com.gamergaming.taczweaponblueprints.research.designer.io.*;
 /** Reviewed local export/import. It never targets a world directory or changes server settings. */
 final class DesignerExportScreen extends Screen {
     private final ResearchDesignerWorkspaceScreen host;private final Screen parent;
-    private final String page="EXPORT";
+    private DesignerExportReview review;
+    private Section expanded;
+    private String summary = "";
     private boolean copied, commandCopied;
     private String reviewedFilename="",reviewedDigest="";
     private ResearchDesignerExport.Prepared prepared;private Path output;private String filename="",error="";
@@ -33,6 +35,7 @@ final class DesignerExportScreen extends Screen {
             name.setValue(filename);
             name.setResponder(v->filename=v);
             name.setEditable(!busy);
+            name.setTooltip(Tooltip.create(name.getMessage()));
         } else {
             name=null;
             addRenderableWidget(new ReportRow(x,48,w,prepared.guide().profile()));
@@ -73,6 +76,10 @@ final class DesignerExportScreen extends Screen {
 
     // Keep a step together across GUI scales. Only unusually long IDs can span more than a page.
     private void showPage() {
+        if (output == null && review != null) {
+            showSections();
+            return;
+        }
         int space=Math.max(22,height-154);
         if (output == null) {
             int perPage=space/22;
@@ -137,20 +144,61 @@ final class DesignerExportScreen extends Screen {
     }
 
     private void showReview(ResearchDesignerExport.Prepared value) {
-        prepared=value;
-        var review=DesignerJson.parse(value.review(),DesignerArchive.MAX_ENTRY);
-        var items=new ArrayList<String>();
-        items.add(DesignerText.tr("export.text_20"));
-        items.add("Minecraft "+review.get("minecraft").getAsString()+" • datapack format "+review.get("pack_format").getAsInt());
-        items.add(DesignerText.tr("export.profile",value.guide().profile()));
-        items.add(DesignerText.tr("export.text_21"));
-        for(String key:List.of("dependencies","required_settings","captured_dependencies","captured_settings"))
-            if(review.has(key))flatten(items,key,review.get(key));
-        review.getAsJsonArray("compatibility_notices").forEach(n->items.add(n.getAsString()));
-        items.add(DesignerText.tr("export.text_22"));
-        items.add(DesignerText.tr("export.text_23"));
-        lines=List.copyOf(items);
+        var report = DesignerJson.parse(value.review(), DesignerArchive.MAX_ENTRY);
+        var draft = host.editingSession().project().draft();
+        int blueprints = draft.nodes().size();
+        String count = draft.projects().isEmpty()
+                ? DesignerText.tr(blueprints == 1 ? "export.entry" : "export.entries", blueprints)
+                : DesignerText.tr("export.mixed", blueprints, draft.projects().size());
+        summary = DesignerText.tr("export.summary", count);
+        review = new DesignerExportReview(report);
+        prepared = value;
     }
+
+    private Button sectionButton(Section section, int y) {
+        boolean open = expanded == section;
+        String title = DesignerText.tr(section.key);
+        var toggle = button(x, y, w, (open ? "− " : "+ ") + title, () -> {
+            expanded = open ? null : section;
+            offset = 0;
+            rebuildWidgets();
+            setFocused(sectionButtons.get(section));
+        });
+        toggle.active = !busy;
+        toggle.setTooltip(Tooltip.create(Component.literal(DesignerText.tr(
+                open ? "export.collapse" : "export.expand", title))));
+        sectionButtons.put(section, toggle);
+        return toggle;
+    }
+
+    private final Map<Section, Button> sectionButtons = new EnumMap<>(Section.class);
+
+    private void showSections() {
+        sectionButtons.clear();
+        if (expanded == null) {
+            addRenderableWidget(new ReportRow(x, 76, w, summary));
+            addRenderableWidget(new ReportRow(x, 98, w, DesignerText.tr("export.profile", prepared.guide().profile())));
+            int y = 120;
+            for (var section : Section.values()) {
+                sectionButton(section, y);
+                y += 22;
+            }
+            return;
+        }
+
+        // Leave the collapse button in reach on every page, even for large captured packs.
+        sectionButton(expanded, 76);
+        var entries = review.lines(expanded);
+        int perPage = Math.max(1, (height - 170) / 22);
+        int pages = (entries.size() + perPage - 1) / perPage;
+        offset = Math.max(0, Math.min(offset, pages - 1));
+        int first = offset * perPage;
+        for (int i = first; i < Math.min(first + perPage, entries.size()); i++) {
+            addRenderableWidget(new ReportRow(x, 98 + (i - first) * 22, w, entries.get(i)));
+        }
+        pagination(pages);
+    }
+
     /** Focusable evidence rows expose full text through keyboard narration and hover. */
     private final class ReportRow extends AbstractWidget {
         private final List<String> parts;
@@ -172,11 +220,21 @@ final class DesignerExportScreen extends Screen {
         @Override protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput output){output.add(net.minecraft.client.gui.narration.NarratedElementType.TITLE,getMessage());}
     }
     private record ImportedSession(ResearchDesignerSession session,Optional<ResearchDesignerCapture> capture){}
-    private static void flatten(List<String> lines,String prefix,JsonElement value){if(lines.size()>=1024)return;if(value.isJsonObject()&&!value.getAsJsonObject().entrySet().isEmpty())value.getAsJsonObject().entrySet().forEach(e->flatten(lines,prefix+" / "+e.getKey(),e.getValue()));else if(value.isJsonArray()&&value.getAsJsonArray().size()>0)for(int i=0;i<value.getAsJsonArray().size();i++)flatten(lines,prefix+" / "+(i+1),value.getAsJsonArray().get(i));else lines.add(prefix+": "+value);}
+    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (key == 256 && output == null && expanded != null && !busy) {
+            Section previous = expanded;
+            expanded = null;
+            offset = 0;
+            rebuildWidgets();
+            setFocused(sectionButtons.get(previous));
+            return true;
+        }
+        return super.keyPressed(key, scan, modifiers);
+    }
     @Override public void tick(){}
     @Override public void onClose(){closed=true;token++;if(host!=null)host.closeDetail();else minecraft.setScreen(parent);}
     @Override public void removed(){closed=true;token++;}
     @Override public boolean isPauseScreen(){return false;}
-    @Override public void renderBackground(GuiGraphics g,int mx,int my,float delta){g.fill(0,0,width,height,0xFF101C27);g.drawString(font,font.plainSubstrByWidth(getTitle().getString(),w),x,12,0x70D8CD,false);g.drawString(font,font.plainSubstrByWidth(busy?DesignerText.tr("export.text_12"):output!=null?DesignerText.tr("export.required"):host==null?DesignerText.tr("export.text_13"):DesignerText.tr("export.text_14"),w),x,30,0x9BACB9,false);}
+    @Override public void renderBackground(GuiGraphics g,int mx,int my,float delta){g.fill(0,0,width,height,0xFF101C27);g.drawString(font,font.plainSubstrByWidth(getTitle().getString(),w),x,12,0x70D8CD,false);g.drawString(font,font.plainSubstrByWidth(busy?DesignerText.tr("export.text_12"):output!=null?DesignerText.tr("export.required"):host==null?DesignerText.tr("export.text_13"):DesignerText.tr("export.text_21"),w),x,30,0x9BACB9,false);}
     @Override public void render(GuiGraphics g,int mx,int my,float delta){super.render(g,mx,my,delta);if(!error.isEmpty()){g.drawString(font,font.plainSubstrByWidth(error,w-200),x+200,height-20,0xFFCA88,false);if(my>height-38)g.renderTooltip(font,font.split(Component.literal(error),w-12),mx,my);}}
 }

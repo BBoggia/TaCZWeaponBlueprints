@@ -11,6 +11,17 @@ public final class ResearchTreeViewport {
     private static final double PAN_SNAP_DISTANCE = 0.01D;
     private static final double SCALE_SNAP_DISTANCE = 0.0001D;
 
+    private final double maximumScale;
+
+    public ResearchTreeViewport() {
+        this(MAX_SCALE);
+    }
+
+    ResearchTreeViewport(double maximumScale) {
+        if (!Double.isFinite(maximumScale) || maximumScale < 1) throw new IllegalArgumentException("Invalid zoom limit");
+        this.maximumScale = maximumScale;
+    }
+
     private int viewportWidth;
     private int viewportHeight;
     private int canvasWidth;
@@ -71,6 +82,20 @@ public final class ResearchTreeViewport {
         targetScale = nextZoomScale(wheelDelta, true);
         targetPanX = anchorX - x / targetScale; targetPanY = anchorY - y / targetScale;
         clampTarget(); applyTargetImmediatelyWhenStatic();
+    }
+
+    /** Absolute zoom for surfaces with their own wheel sensitivity and Fit floor. */
+    void zoomTo(double destination, double x, double y) {
+        validateFinite(destination, x);
+        validateFinite(y, 0);
+        double next = clampFitScale(destination);
+        if (next == targetScale) return;
+        zoomAnchor = new ZoomAnchor(canvasX(x), canvasY(y), x, y);
+        targetScale = next;
+        targetPanX = zoomAnchor.worldX() - x / next;
+        targetPanY = zoomAnchor.worldY() - y / next;
+        clampTarget();
+        applyTargetImmediatelyWhenStatic();
     }
 
     /** Replaces the content bounds while retaining this presentation's last viewport size. */
@@ -143,7 +168,7 @@ public final class ResearchTreeViewport {
         }
         panX = snapshot.panX();
         panY = snapshot.panY();
-        scale = Math.max(MIN_FIT_SCALE, Math.min(snapshot.scale(), MAX_SCALE));
+        scale = Math.max(MIN_FIT_SCALE, Math.min(snapshot.scale(), maximumScale));
         syncTargetToCurrent();
         clampBoth();
     }
@@ -483,12 +508,12 @@ public final class ResearchTreeViewport {
         return Math.abs(next - target) <= snapDistance ? target : next;
     }
 
-    private static double clampScale(double value) {
-        return Math.max(MIN_SCALE, Math.min(value, MAX_SCALE));
+    private double clampScale(double value) {
+        return Math.max(MIN_SCALE, Math.min(value, maximumScale));
     }
 
-    private static double clampFitScale(double value) {
-        return Math.max(MIN_FIT_SCALE, Math.min(value, MAX_SCALE));
+    private double clampFitScale(double value) {
+        return Math.max(MIN_FIT_SCALE, Math.min(value, maximumScale));
     }
 
     private static double clampToCanvas(double value, int canvasSize) {

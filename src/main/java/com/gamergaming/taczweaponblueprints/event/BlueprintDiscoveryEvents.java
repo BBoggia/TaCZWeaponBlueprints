@@ -32,6 +32,7 @@ public final class BlueprintDiscoveryEvents {
             com.gamergaming.taczweaponblueprints.progression.currency.ResearchCurrencySyncTracker.tick(serverPlayer);
             ResearchPointAwardReconciliationScheduler.process(serverPlayer);
             BlueprintProgressionSyncScheduler.flush(serverPlayer);
+            com.gamergaming.taczweaponblueprints.progression.PlayerGridAccess.tick(serverPlayer);
         }
     }
 

@@ -233,7 +233,7 @@ public final class ClientCraftingAccessState {
         /** Blueprint progression disabled is an explicit grant for TaCZ's native view. */
         public boolean unrestrictedCrafting() {
             return available && accessIdentity
-                    .map(identity -> !identity.blueprintsEnabled())
+                    .map(identity -> !identity.blueprintsEnabled() && identity.policyPublicationRevision() == 0)
                     .orElse(false);
         }
     }

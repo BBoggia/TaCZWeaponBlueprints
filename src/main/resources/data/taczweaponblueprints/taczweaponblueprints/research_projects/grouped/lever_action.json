@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/lever_action",
+  "kind": "individual",
+  "display": {
+    "name": "Lever Action",
+    "icon": "minecraft:lever",
+    "description": "Start the precision branch with the Springfield 1873."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:precision",
+    "rank": 1
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:springfield1873"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/field_basics"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 6,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 3
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 2
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

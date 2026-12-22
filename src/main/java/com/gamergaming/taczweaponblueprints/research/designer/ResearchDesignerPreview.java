@@ -55,8 +55,10 @@ public final class ResearchDesignerPreview {
         catalog.keySet().forEach(id -> policies.put(id, authority.purchasePolicy(resolution.resolver().apply(id))));
         var tree = ResearchTreeBuilder.buildPublication(catalog, effectiveSnapshot, scenario.progression(),
                 scenario.knowledge(), scenario.blocked(), scenario.exempt(), null, null, progression);
-        var route = scenario.routeTarget().map(target -> ResearchPathUnlockPlanner.plan(target, scenario.knowledge(),
-                resolution.structuralResolver(), scenario.exempt(), scenario.creative(), null, authority));
+        var route = scenario.routeTarget().map(target -> scenario.knowledge().hasBlueprint(target.toString())
+                ? ResearchPathUnlockPlanner.Result.failure(BlueprintResearchService.Status.ALREADY_LEARNED)
+                : ResearchPathUnlockPlanner.plan(target, scenario.knowledge(), resolution.structuralResolver(),
+                        scenario.exempt(), scenario.creative(), null, authority));
         return new Evaluation(tree, policies, progression, route);
     }
 }

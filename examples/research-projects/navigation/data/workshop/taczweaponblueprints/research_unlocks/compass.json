@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "provider": "tacz:custom",
+  "output": "minecraft:compass",
+  "recipes": [
+    "workshop:compass"
+  ]
+}

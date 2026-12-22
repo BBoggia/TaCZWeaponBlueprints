@@ -5,6 +5,47 @@ This reference explains the technical evidence required for a release of
 [release checklist](release-checklist.md) for the reusable prepare, validate,
 and publish workflow.
 
+## Live Tech Tree sign-off
+
+Record the exact JAR hash, loader, dependency versions, profile, save copy
+and GUI scale. Run the [current bench checks](research-tree-manual-qa.md#live-tech-tree)
+on that artifact in integrated play and with two cold dedicated clients.
+Test without viewers, then with each supported viewer separately. Repeat
+with an upgraded save. Compare learning, permissions and inventory after
+dimension travel, death, reconnect and restart.
+
+Compare cold open, warm selection, purchase and idle exploration on the
+same hardware with matched data, camera, inputs and player state. Record
+client frame intervals, server tick work, traffic and time until a usable
+offer separately. Keep screenshots and record outstanding failures and
+untested cases per loader. Require uncoached player observations before
+signing off on learnability. Automated certification covers only the
+checks it runs.
+
+## Research Projects
+
+Use a clean test installation and a separate copy of an existing world.
+Record the exact addon hash, loader, dependencies, settings and datapack
+order. Keep test players and their inventories separate from personal saves.
+
+1. Start with Classic. Compare each player's Journal, learned recipes,
+   pending recipes, fragments, currency and history with the backup.
+   Save, restart and check again. Version 6 keeps the previous player data.
+2. Select [Grouped](grouped-research.md). Use two players with different
+   balances. Buy a branch while the other player learns a member independently.
+   Check the remaining materials, price and crafting access for each player.
+   Repeat after death, dimension travel, reconnect and a profile change.
+3. Test direct learning and printed documents separately. Try a stale
+   confirmation after a reload. Check for a single charge and one combined
+   update on success. A rejected purchase must preserve the inventory.
+4. Load the [project examples](../examples/research-projects/README.md).
+   Check restricted and alternative recipes, both player grids, the
+   Workbench and the optional melee provider present and absent. Check
+   revocation with an existing result in the output slot.
+5. Repeat with exploration disabled and each currency mode. A balance
+   change alone must leave a current tree intact. Check that unrelated
+   advancements do not cause a new progression publication.
+
 ## NeoForge 1.21.1
 
 The NeoForge branch requires JDK 21. Its regression, artifact, and installed-game
@@ -49,7 +90,7 @@ compatibility suites. It opens the exact reobfuscated JAR, verifies the runtime
 classes and recipes for all three Bench tiers, fragments, native
 crafting enforcement, public criterion API, and supplemental packets, and
 writes `build/reports/tiered-progression-release.json`. Confirm the report pins
-`tiered-progression-fragments-gates-v1`, protocol 70, player-data version 5,
+`tiered-progression-fragments-gates-v1`, protocol 70, player-data version 6,
 server-config version 5, the default presets and thresholds, and the same JAR
 SHA-256 used by the final candidate report. A passing report remains marked
 `requires_runtime_matrix`; it is not evidence that multiplayer and in-game
@@ -87,7 +128,7 @@ It binds 21 named route, allocation, lifecycle, packet, persistence, rollback,
 scale, input, migration, cost-mode, compatibility, navigation, paging, and
 lost-response invariants to exact clean JUnit cases and writes
 `build/reports/research-guidance-release.json`. Confirm the report pins
-`research-guidance-qol-v1`, protocol 70, player-data version 5, client-settings
+`research-guidance-qol-v1`, protocol 70, player-data version 6, client-settings
 version 3, 16 packaged feature classes, the 4,096-node public limit, and
 eight-target affordability batches. The release-candidate report must
 reference the same contract and report.
@@ -308,7 +349,7 @@ interaction pass:
   confirm the recipe is learned immediately, no physical blueprint is created,
   and the exact currency/material cost is consumed;
 - select an unlearned node several ranks above the learned frontier and confirm
-  the button reports `Unlock N`, the preview reports aggregate currency and
+  the numbered path appears before **Research full path**, the preview reports aggregate currency and
   every displayed material count, and one confirmation learns the target plus
   the deterministic shortest prerequisite closure while charging shared nodes
   once; repeat without enough currency and without one material and confirm no node,
@@ -348,8 +389,9 @@ minimum window sizes, long translations, mouse/keyboard/narration, two players,
 content-pack removal and restoration, protocol mismatch, model orientation, and
 the required release screenshots.
 
-For Tech Tree sign-off, record a 53-node Weapons publication and verify that
-Attachment and Ammo selectors/nodes are absent under the packaged profile.
+Record the actual Weapons count for the installed packs. With Attachments and
+Ammo disabled, verify that each category explains why it is empty and offers
+no purchasable nodes.
 Learn one attachment and one ammunition blueprint physically to confirm their
 non-tree route still works. Then use a disposable format-2 profile with those
 domains enabled, record all three authored domain counts and entry nodes, and

@@ -119,34 +119,25 @@ public class BlueprintItem extends Item {
         }
         BlueprintData data = BlueprintDataManager.presentationCatalog().getBlueprintData(bpId);
         if (data != null) {
-            Component firstHalfName = Component.translatable("item.taczweaponblueprints.blueprint");
-            String nameKey = data.getNameKey();
-
-            Component secondHalfName = Component.translatable(nameKey);
-            if (secondHalfName.getString().strip().equals(nameKey.strip())) {
-                secondHalfName = Component.translatable(nameKey.replace(".name", ""));
-            }
-
-            String itemName;
-            switch (data.getItemType()) {
-                case "rifle", "shotgun", "pistol", "sniper", "dmr", "smg", "mg", "rpg":
-                    itemName = firstHalfName.getString() + ItemNameFilterHelper.filterGunName(secondHalfName.getString());
-                    break;
-
-                case "ammo":
-                    itemName = firstHalfName.getString() + ItemNameFilterHelper.filterAmmoName(secondHalfName.getString());
-                    break;
-
-                default:
-                    itemName = firstHalfName.getString() + secondHalfName.getString();
-                    break;
-            }
-
-            return Component.literal(itemName);
+            return Component.translatable("item.taczweaponblueprints.blueprint").append(targetName(data));
         } else {
 
             return Component.translatable("item.taczweaponblueprints.blueprint.invalid_name");
         }
+    }
+
+    private static Component targetName(BlueprintData data) {
+        String key = data.getNameKey();
+        String name = Component.translatable(key).getString();
+        if (name.strip().equals(key.strip())) {
+            name = Component.translatable(key.replace(".name", "")).getString();
+        }
+        return Component.literal(switch (data.getItemType()) {
+            case "rifle", "shotgun", "pistol", "sniper", "dmr", "smg", "mg", "rpg" ->
+                    ItemNameFilterHelper.filterGunName(name);
+            case "ammo" -> ItemNameFilterHelper.filterAmmoName(name);
+            default -> name;
+        });
     }
 
     @Override
@@ -154,22 +145,11 @@ public class BlueprintItem extends Item {
         String bpId = getBpId(stack);
         BlueprintData data = BlueprintDataManager.presentationCatalog().getBlueprintData(bpId);
         if (data != null) {
-            String itemName = Component.translatable(data.getNameKey()).getString();
-
-            switch (data.getItemType()) {
-                case "rifle", "shotgun", "pistol", "sniper", "dmr", "smg", "mg", "rpg":
-                    itemName = ItemNameFilterHelper.filterGunName(itemName);
-                    break;
-
-                case "ammo":
-                    itemName = ItemNameFilterHelper.filterAmmoName(itemName);
-                    break;
-
-                default:
-                    break;
-            }
-
-            tooltip.add(Component.translatable(data.getTooltipKey(), Component.literal(itemName)));
+            // Keep the name argument for pack-supplied translations.
+            Component target = targetName(data);
+            if (stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) tooltip.add(target);
+            tooltip.add(Component.translatable(data.getTooltipKey(), target));
+            if (flag.isAdvanced()) tooltip.add(Component.literal(bpId).withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
         } else {
             tooltip.add(Component.translatable("item.taczweaponblueprints.blueprint.tooltip.invalid"));
         }

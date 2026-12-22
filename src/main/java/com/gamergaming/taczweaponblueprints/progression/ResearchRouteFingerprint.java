@@ -6,6 +6,12 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
 import java.util.Set;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectPlanner;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectProgress;
+import com.gamergaming.taczweaponblueprints.research.catalog.RecipeBinding;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogPublication;
+import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchCost;
+
 import com.gamergaming.taczweaponblueprints.capabilities.IPlayerRecipeData;
 import com.gamergaming.taczweaponblueprints.progression.eligibility.ResearchAccessFingerprint;
 
@@ -135,6 +141,71 @@ public record ResearchRouteFingerprint(long high, long low) {
         update(digest, access.high());
         update(digest, access.low());
         update(digest, bypass ? 1L : 0L);
+        updateCost(digest, cost);
+        return finish(digest);
+    }
+
+    /** A project authorization also covers the typed conditions and the exact missing rewards. */
+    public static ResearchRouteFingerprint createProjectQuote(ProjectPlanner.Plan plan,
+            ResearchCatalogPublication catalog, BlueprintProgressionConfigSnapshot config, boolean creative) {
+        if (plan.revision() != catalog.revision() || !plan.target().profile().equals(catalog.activeProfile()))
+            throw new IllegalArgumentException("Stale project quote");
+        var digest = sha256();
+        update(digest, "project");
+        updateProgressionConfig(digest, config);
+        update(digest, plan.revision());
+        update(digest, plan.target().profile().toString());
+        update(digest, plan.target().id().toString());
+        update(digest, plan.action().name());
+        update(digest, creative ? 1L : 0L);
+        update(digest, plan.choices().size());
+        for (var edge : plan.choices()) {
+            update(digest, edge.dependent().id().toString());
+            update(digest, edge.group());
+            update(digest, edge.condition().type().name());
+            update(digest, edge.condition().id().toString());
+        }
+        update(digest, plan.steps().size());
+        for (var step : plan.steps()) {
+            var node = step.node();
+            update(digest, node.identity().id().toString());
+            update(digest, node.tier());
+            update(digest, node.visibility().name());
+            update(digest, node.available() ? 1L : 0L);
+            update(digest, node.definition().map(d -> d.options().revision()).orElse(0));
+            update(digest, node.requirements().size());
+            for (var alternatives : node.requirements()) {
+                update(digest, alternatives.size());
+                for (var condition : alternatives) {
+                    update(digest, condition.type().name());
+                    update(digest, condition.id().toString());
+                }
+            }
+            update(digest, step.grants().size());
+            for (var key : step.grants()) {
+                update(digest, key.type().name());
+                update(digest, key.id().toString());
+                update(digest, ProjectProgress.acquisition(node, key).name());
+                var binding = catalog.canonical(key);
+                var output = binding.map(RecipeBinding::output).or(() -> catalog.permissionOutput(key)).orElseThrow();
+                update(digest, binding.map(b -> b.recipe().toString()).orElse(""));
+                update(digest, output.provider().toString());
+                update(digest, output.id().toString());
+            }
+            var cost = step.price().cost();
+            updateCost(digest, cost);
+            update(digest, step.price().discounts().size());
+            step.price().discounts().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey()).forEach(entry -> {
+                update(digest, entry.getKey().toString());
+                update(digest, entry.getValue().stored());
+                update(digest, entry.getValue().consumed());
+                update(digest, entry.getValue().saved());
+            });
+        }
+        return finish(digest);
+    }
+
+    private static void updateCost(MessageDigest digest, BlueprintResearchCost cost) {
         update(digest, cost.points());
         update(digest, cost.ingredients().size());
         for (var ingredient : cost.ingredients()) {
@@ -144,6 +215,9 @@ public record ResearchRouteFingerprint(long high, long low) {
             update(digest, ingredient.tag().map(ResourceLocation::toString).orElse(""));
             update(digest, ingredient.count());
         }
+    }
+
+    private static ResearchRouteFingerprint finish(MessageDigest digest) {
         byte[] hash = digest.digest();
         long high = readLong(hash, 0), low = readLong(hash, Long.BYTES);
         return high == 0L && low == 0L ? new ResearchRouteFingerprint(0L, 1L)

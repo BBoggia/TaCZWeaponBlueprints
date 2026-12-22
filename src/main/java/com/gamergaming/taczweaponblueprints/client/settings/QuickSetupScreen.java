@@ -103,9 +103,11 @@ public final class QuickSetupScreen extends Screen {
             rememberPosition(); showApplied = !showApplied; rebuild();
         }).build();
         list.add(toggle, text("summary_snapshot_hint"));
-        summaryCard(QuickSetupText.text("weapons", QuickSetupText.effective(summary.weaponsResearch())),
-                QuickSetupText.text("profile_hint", SettingsValues.scalar((showApplied ? session.baseline().values() : session.preview()).get("activeResearchProfile"))),
-                SettingsCatalog.Category.INTEGRATIONS);
+        var id = SettingsValues.scalar((showApplied ? session.baseline().values() : session.preview())
+                .get("activeResearchProfile"));
+        var profile = Button.builder(Component.translatable("settings.taczweaponblueprints.profiles.choose", id),
+                b -> openAdvanced(SettingsCatalog.Category.INTEGRATIONS, "activeResearchProfile")).build();
+        list.add(profile, QuickSetupText.text("profile_hint", id));
         for (var control : QuickControl.values()) {
             Component heading = Component.translatable(QuickSetupSettings.labelKey(control)).append(": ")
                     .append(QuickSetupText.choice(control, QuickSetupSettings.selected(control, summary), summary));
@@ -134,7 +136,13 @@ public final class QuickSetupScreen extends Screen {
         choices.forEach((control, widget) -> {
             if (valuesChanged) {
                 widget.setValue(QuickSetupSettings.selected(control, preview));
-                cards.get(control).describe(QuickSetupText.hint(control, preview));
+                var hint = QuickSetupText.hint(control, preview);
+                cards.get(control).describe(hint);
+                if (control == QuickControl.RESEARCH_ACCESS || control == QuickControl.ANALYZER) {
+                    widget.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                            widget.getMessage().copy().append("\n").append(hint)
+                                    .append("\n").append(QuickSetupText.text("station_change"))));
+                }
             }
             widget.active = editable(control);
         });

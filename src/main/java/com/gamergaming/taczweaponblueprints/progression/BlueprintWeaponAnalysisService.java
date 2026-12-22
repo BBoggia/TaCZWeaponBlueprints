@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.progression;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import com.gamergaming.taczweaponblueprints.compat.magazines.InsertedMagazineGuard;
 import com.gamergaming.taczweaponblueprints.progression.currency.ResearchCurrencyPolicy;
 import com.gamergaming.taczweaponblueprints.progression.currency.ResearchCurrencyPayments;
@@ -69,7 +71,7 @@ public final class BlueprintWeaponAnalysisService {
         if (quote.status() == AnalyzerPolicyQuote.Status.LEGACY) return Optional.empty();
         var evaluation = BlueprintReverseEngineeringService.evaluate(station.physicalInput(), station.inventoryStacks(),
                 station.outputStack().isEmpty(), context.research(), context.catalog(), config.activeProfileId(), data.orElseThrow(),
-                ModConfigs.BLUEPRINT::isItemBlacklisted, BlueprintProgressionAccess::isProgressionExempt,
+                ProjectAccess::blocked, BlueprintProgressionAccess::isProgressionExempt,
                 config.blueprintsEnabled(), config.pointCap(), null, false, quote.attempt().orElse(null), station.currencyPolicy());
         if (quote.status() != AnalyzerPolicyQuote.Status.CONFIGURED
                 && evaluation.status() != Status.MAGAZINE_INSERTED) {
@@ -84,7 +86,7 @@ public final class BlueprintWeaponAnalysisService {
         BooleanSupplier current = () -> player.isAlive() && station.stationValid() && station.analyzerTier().equals(tier)
                 && ModConfigs.BLUEPRINT.progressionSnapshot().equals(config)
                 && ModConfigs.BLUEPRINT.accessSnapshot().equals(accessConfig)
-                && !ModConfigs.BLUEPRINT.isItemBlacklisted(quote.blueprintId().toString())
+                && !ProjectAccess.blocked(quote.blueprintId().toString())
                 && !BlueprintProgressionAccess.isProgressionExempt(quote.blueprintId())
                 && context() == context;
         return Optional.of(new Prepared(evaluation, quote, data.orElseThrow(), station, current));

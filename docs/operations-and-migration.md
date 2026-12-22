@@ -18,7 +18,7 @@ the official Timeless and Classics Zero (TaCZ) 1.2.0 or newer, Fzzy Config
 See [TaCZ compatibility](tacz-compatibility.md) for tested combinations.
 
 Back up your world and configuration before updating. Install matching builds
-on the server and every client. This build uses protocol `neoforge-5`.
+on the server and every client. This build uses protocol `neoforge-12`.
 The server reads the active TaCZ recipe catalog. The default Tech Tree uses
 automatic weapon placement. Ammo and attachment research start off in the
 bundled profile. Enabling either category preserves existing progress.
@@ -240,13 +240,22 @@ alongside ordinary fragments and public criteria. See
 [analysis fragment storage](analysis-fragment-storage.md) for the implemented
 format, API, and Analyzer archiving/reconstruction behavior.
 
+Player-data version 6 adds an optional `ResearchProjects` compound. Earlier
+saves start with empty permissions, manual confirmations and project history.
+Existing blueprints count toward matching projects immediately. Permissions
+retain the provider and output IDs. Confirmations belong to one profile and
+node. Back up the whole world before upgrading, including player inventories
+and the overworld's `data/taczweaponblueprints_research_documents.dat` file.
+Restoring only one side can invalidate outstanding documents. See
+[Research Projects](research-projects.md) for study and recovery rules.
+
 Optional [Analyzer datapacks and balance reports](analyzer-presets-and-balancing.md)
 provide tiered starting values without changing existing installations. Merge
 only the Analyzer extension when your pack already customizes the active
 profile. Disabling tiered analysis preserves marked fragments and saved counts;
 it does not convert them into ordinary discounts or RP.
 
-NeoForge uses network protocol `neoforge-5`. Update the server and every client
+NeoForge uses network protocol `neoforge-12`. Update the server and every client
 together. Protocol 50 transfers each
 disclosure-safe research graph, matching group presentation, and optional
 identity-safe Tech Tree metadata as one bounded atomic publication. It also
@@ -804,7 +813,7 @@ revised.
 The Phase 10 research-guidance handoff writes
 `build/reports/research-guidance-candidate-handoff.json`. It binds the complete
 Phase 9 automated report and manual-QA matrix to the exact candidate JAR,
-preserves the protocol 70/player-data 5/client-settings 3 compatibility tuple,
+preserves the protocol 70/player-data 6/client-settings 3 compatibility tuple,
 and carries 21 clean invariants, 16 packaged classes, and 48 localized surfaces
 into release certification. Its `requires_manual_qa` state is intentional:
 complete the linked runtime matrix before publication rather than treating an

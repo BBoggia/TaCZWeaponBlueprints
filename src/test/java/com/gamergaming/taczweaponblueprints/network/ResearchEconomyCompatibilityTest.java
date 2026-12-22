@@ -53,7 +53,9 @@ class ResearchEconomyCompatibilityTest {
         assertTrue(ledger.hasClaim(new ResearchPointAwardLedger.ClaimKey(
                 id("taczweaponblueprints:first_blueprint_discovery"),Optional.of(id("tacz:cz75")))));
         var restored = new PlayerRecipeData(); restored.deserializeNBT(player.serializeNBT());
-        assertEquals(original, restored.serializeNBT(), "resaving cannot erase old RP, claims, or fragment classes");
+        var expected = original.copy();
+        expected.putInt("DataVersion", 6);
+        assertEquals(expected, restored.serializeNBT(), "resaving cannot erase old RP, claims, or fragment classes");
     }
 
     @Test void nativeAnalysisItemsRetainAllFourPermissionClassesAndRejectOrdinaryRedemption() throws Exception {

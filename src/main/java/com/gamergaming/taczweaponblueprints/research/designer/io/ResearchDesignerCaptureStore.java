@@ -2,6 +2,7 @@ package com.gamergaming.taczweaponblueprints.research.designer.io;
 
 import com.gamergaming.taczweaponblueprints.research.designer.*;
 import java.io.IOException;
+import com.google.gson.JsonObject;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.*;
@@ -15,6 +16,23 @@ public final class ResearchDesignerCaptureStore {
     public ResearchDesignerCaptureStore(Path gameDirectory) throws IOException {
         var game=gameDirectory.toRealPath();root=game.resolve("taczweaponblueprints/designer/captures");
         ResearchDesignerProjectStore.ensureDirectories(game,root);
+    }
+    /** Local-only hint. A missing hint never prevents opening a project manually. */
+    public void save(ResearchDesignerCapture capture,String source) throws IOException {
+        UUID id=save(capture);
+        if(source!=null && source.matches("[0-9a-f]{64}")){
+            try {Files.writeString(root.resolve(id+".source"),source,CREATE_NEW,WRITE,NOFOLLOW_LINKS);}
+            catch(IOException ignored){ /* Optional metadata must not block a local save. */ }
+        }
+    }
+    public String source(JsonObject origin){
+        if(!origin.has("capture_id"))return "";
+        try {
+            var id=UUID.fromString(origin.get("capture_id").getAsString());
+            var value=new String(ResearchDesignerProjectStore.read(root.resolve(id+".source"),64),
+                    java.nio.charset.StandardCharsets.US_ASCII);
+            return value.matches("[0-9a-f]{64}")?value:"";
+        } catch(IOException|IllegalArgumentException ignored){return "";}
     }
     public UUID save(ResearchDesignerCapture capture) throws IOException {
         UUID id=UUID.fromString(capture.json().get("capture_id").getAsString());

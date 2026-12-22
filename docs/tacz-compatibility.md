@@ -2,7 +2,7 @@
 
 ## Current NeoForge target
 
-Version 1.3.14 uses the official TaCZ 1.2.0-hotfix for Minecraft 1.21.1
+Version 1.4.0 uses the official TaCZ 1.2.0-hotfix for Minecraft 1.21.1
 NeoForge, Modrinth project `SzzJttH8`, file `tJiZL0He`. The required TaCZ
 range remains `[1.2.0,)`. [Official NeoForge hotfix and release notes](https://modrinth.com/mod/timeless-and-classics-zero/version/tJiZL0He)
 
@@ -14,7 +14,7 @@ to load without a 1.21.1 declaration.
 
 ## Workbench recipes
 
-The 1.3.14 checks used NeoForge 21.1.233 on Java 21.
+The 1.4.0 checks used NeoForge 21.1.233 on Java 21.
 A pack can supply a native equipment recipe with no blueprint entry. It can
 appear when the workstation supports its tab and the recipe passes its filters.
 Recipes for managed items still require the corresponding access. A missing,

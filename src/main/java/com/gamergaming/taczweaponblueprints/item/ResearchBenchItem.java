@@ -51,9 +51,6 @@ public final class ResearchBenchItem extends BlockItem {
         else tooltip.add(Component.translatable(
                 "item.taczweaponblueprints.research_bench.tooltip.tier",
                 tier.level()).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable(
-                "item.taczweaponblueprints.research_bench.tooltip.footprint")
-                .withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, level, tooltip, flag);
     }
 }

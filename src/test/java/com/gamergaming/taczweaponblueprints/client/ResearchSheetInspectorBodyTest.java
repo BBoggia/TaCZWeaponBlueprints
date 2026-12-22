@@ -47,4 +47,25 @@ class ResearchSheetInspectorBodyTest {
         body.keyPressed(264,0,0); body.keyPressed(257,0,0); assertEquals(1,page.get());
         assertTrue(body.scroll()>0);
     }
+
+    @Test void stepExpansionKeepsKeyboardFocusAndPagingReadsTheNewRewards() {
+        var body = new ResearchTreeInspectorBody(font(), ignored -> {}, ignored -> {}, ignored -> {});
+        var clicked = new AtomicInteger(-1);
+        body.onStep(clicked::set);
+        body.bounds(new ResearchTreeScreenLayout.Rect(0,0,180,26));
+        var step = ResearchTreeInspectorRow.step(Component.literal("2. Service Pistols"),1,1);
+        var first = ResearchTreeInspectorRow.text(ResearchTreeInspectorRow.Kind.EXPLANATION,Component.literal("Reward one"),1);
+        var last = ResearchTreeInspectorRow.text(ResearchTreeInspectorRow.Kind.EXPLANATION,Component.literal("Reward ten"),1);
+        body.content(List.of(step,first,first,last),0);
+        body.setFocused(true);
+        assertTrue(body.narrationForView().getString().contains("Reward one"));
+        assertFalse(body.narrationForView().getString().contains("Reward ten"));
+        body.keyPressed(264,0,0);
+        body.keyPressed(257,0,0);
+        assertEquals(1,clicked.get());
+        body.content(List.of(first,step,first,first,last),0);
+        assertEquals(1,body.activeRow());
+        body.keyPressed(269,0,0);
+        assertTrue(body.narrationForView().getString().contains("Reward ten"));
+    }
 }

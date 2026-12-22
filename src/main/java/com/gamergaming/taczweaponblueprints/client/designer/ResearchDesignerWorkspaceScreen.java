@@ -32,7 +32,8 @@ public final class ResearchDesignerWorkspaceScreen extends Screen {
     private DesignerSimulation.State simulation;
     private final Set<String> multiple = new LinkedHashSet<>();
     private String dragNode;
-    private boolean help, storageBusy, started, closing, detached, restoreView = true, checkpointAfterStorage, preservedAsCopy;
+    String captureSource;
+    private boolean help, storageBusy, started, closing, detached, restoreView = true, preservedAsCopy;
     private String contextLabel = tr("local_context");
     private int generation;
     private long compiledSequence = -1;
@@ -43,6 +44,7 @@ public final class ResearchDesignerWorkspaceScreen extends Screen {
             Optional<ResearchDesignerCapture> capture, boolean recovered) {
         super(Component.translatable("gui.taczweaponblueprints.designer.open")); this.parent=parent;this.session=session;this.capture=capture;
         this.recovered=recovered;
+        openedSequence=session.sequence();
         domain=Domain.valueOf(session.view().domain().toUpperCase(Locale.ROOT)); selected=session.view().selection().orElse(null);
         status=recovered?tr("recover_status"):tr("local");
     }
@@ -123,37 +125,164 @@ public final class ResearchDesignerWorkspaceScreen extends Screen {
             time->{contextLabel=tr("context_saved")+java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(java.time.ZoneId.systemDefault()).format(time);},
             error->{contextLabel=tr("context_no_date");});
     }
-    private void saveCopy() {
-        if(storageBusy)return;storageBusy=true;var checkpoint=session.checkpoint();var currentView=view();var game=minecraft.gameDirectory.toPath();
-        DesignerClientWork.submit(()->{var detachedSession=ResearchDesignerSession.restore(checkpoint,checkpoint.savedDigest(),checkpoint.recoveryDigest());detachedSession.view(currentView);
-            var copy=new ResearchDesignerProjectStore(game).saveAs(detachedSession);new ResearchDesignerProjectStore(game).saveView(copy.project().projectId(),currentView);return copy;
+    private void saveCopy() { saveCopy(false); }
+    void saveCopy(boolean upgrade) {
+        if(storageBusy){notice(tr("library.busy"));return;}storageBusy=true;var checkpoint=session.checkpoint();var currentView=view();var game=minecraft.gameDirectory.toPath();
+        DesignerClientWork.submit(()->{if(capture.isPresent())new ResearchDesignerCaptureStore(game).save(capture.get(),captureSource);var detachedSession=ResearchDesignerSession.restore(checkpoint,checkpoint.savedDigest(),checkpoint.recoveryDigest());detachedSession.view(currentView);
+            var copy=new ResearchDesignerProjectStore(game).saveAs(detachedSession,upgrade);new ResearchDesignerProjectStore(game).saveView(copy.project().projectId(),currentView);return copy;
         },copy->{storageBusy=false;status=tr("copy_saved")+copy.project().projectId();
-            if(!detached&&session.sequence()==checkpoint.sequence()) {preservedAsCopy=true;minecraft.setScreen(new ResearchDesignerWorkspaceScreen(parent,copy,capture,false));}
-            else if(closing||detached){checkpointAfterStorage=false;store(false);}else rebuildWidgets();},
-            error->{storageBusy=false;closing=false;status=tr("copy_failed")+error.getMessage();if(!detached)rebuildWidgets();});
+            if(queuedSave){queuedSave=false;store(true);}else if(!detached&&session.sequence()==checkpoint.sequence()) {preservedAsCopy=true;minecraft.setScreen(new ResearchDesignerWorkspaceScreen(parent,copy,capture,false));}
+            else if(detached)store(false);else if(exitRequested){exitRequested=false;onClose();}else rebuildWidgets();},
+            error->{storageBusy=closing=queuedSave=exitRequested=false;status=tr("copy_failed")+error.getMessage();if(!detached)rebuildWidgets();});
+    }
+    private final long openedSequence;
+    private boolean queuedSave, saving, exitRequested, discarding;
+    private String storageNotice;
+    private long noticeUntil;
+    private boolean pristine() {
+        return session.sequence()==0 && session.checkpoint().savedDigest().isEmpty()
+                && session.checkpoint().recoveryDigest().isEmpty();
+    }
+    String storageNotice() {
+        if (saving || queuedSave) return tr("library.saving");
+        return net.minecraft.Util.getMillis()<noticeUntil ? storageNotice : null;
+    }
+    private void notice(String text) {
+        storageNotice=text;
+        noticeUntil=net.minecraft.Util.getMillis()+4000;
     }
     private void store(boolean save) {
-        if(storageBusy)return;storageBusy=true;
-        var checkpoint=session.checkpoint();var view=view();var game=minecraft.gameDirectory.toPath();
-        DesignerClientWork.submit(()->{var store=new ResearchDesignerProjectStore(game);
+        if(save && !session.pendingInputs().isEmpty()) {
+            closing=false;
+            notice(tr("library.pending"));
+            return;
+        }
+        if(storageBusy){queuedSave|=save;return;}
+        storageBusy=true;
+        saving=save;
+        var checkpoint=session.checkpoint();
+        var view=view();
+        var game=minecraft.gameDirectory.toPath();
+        DesignerClientWork.submit(()->{
+            if(checkpoint.savedDigest().isEmpty() && checkpoint.recoveryDigest().isEmpty() && capture.isPresent())
+                new ResearchDesignerCaptureStore(game).save(capture.get(),captureSource);
+            var store=new ResearchDesignerProjectStore(game);
             String receipt=save?store.save(checkpoint):store.recoverableCheckpoint(checkpoint);
-            String viewError=null;try{store.saveView(checkpoint.project().projectId(),view);}catch(Exception error){viewError=error.getMessage();}
+            String viewError=null;
+            try{store.saveView(checkpoint.project().projectId(),view);}catch(Exception error){viewError=error.getMessage();}
             return new Storage(receipt,viewError);
-        },result->{storageBusy=false;if(save){session.saved(checkpoint,result.receipt);recovered=false;}else session.checkpointWritten(checkpoint,result.receipt);
-            status=result.viewError==null?(save?tr("saved"):tr("recovery_saved")):tr("view_failed")+result.viewError;
-            if(checkpointAfterStorage||((closing||detached)&&checkpoint.sequence()!=session.sequence())){checkpointAfterStorage=false;store(false);}
-            else if(closing&&!detached)finishClose();else if(!detached)refreshIdleWidgets();
-        },error->{storageBusy=false;closing=false;
-            if(error instanceof ResearchDesignerProjectStore.SaveFailure failure)session.checkpointWritten(checkpoint,failure.recoveryDigest());
+        },result->{
+            storageBusy=saving=false;
+            if(save){
+                session.saved(checkpoint,result.receipt);
+                recovered=false;
+                notice(session.dirty()?tr("unsaved"):tr("saved"));
+            } else session.checkpointWritten(checkpoint,result.receipt);
+            if(result.viewError!=null) notice(tr("view_failed")+result.viewError);
+            if(queuedSave){queuedSave=false;store(true);}
+            else if(detached && checkpoint.sequence()!=session.sequence()) store(false);
+            else if(closing && !detached) {
+                if(session.dirty()){closing=false;onClose();}
+                else finishClose();
+            } else if(exitRequested&&!detached){exitRequested=false;onClose();}
+        },error->{
+            storageBusy=saving=closing=queuedSave=exitRequested=false;
+            if(error instanceof ResearchDesignerProjectStore.SaveFailure failure)
+                session.checkpointWritten(checkpoint,failure.recoveryDigest());
             status=tr("save_failed")+error.getMessage();
-            if(!detached)rebuildWidgets();else minecraft.getToasts().addToast(net.minecraft.client.gui.components.toasts.SystemToast.multiline(minecraft,net.minecraft.client.gui.components.toasts.SystemToast.SystemToastId.PACK_LOAD_FAILURE,Component.literal(tr("save_failed_title")),Component.literal(Objects.toString(error.getMessage(),tr("unknown_error")))));});
+            notice(status);
+            if(!detached)rebuildWidgets();else minecraft.getToasts().addToast(net.minecraft.client.gui.components.toasts.SystemToast.multiline(minecraft,net.minecraft.client.gui.components.toasts.SystemToast.SystemToastId.PACK_LOAD_FAILURE,Component.literal(tr("save_failed_title")),Component.literal(Objects.toString(error.getMessage(),tr("unknown_error")))));
+        });
     }
     private record Storage(String receipt,String viewError) {}
     private ResearchDesignerSession.View view(){var v=build==null?scene.canvas.viewport().snapshot():build.snapshot();return new ResearchDesignerSession.View(v.panX(),v.panY(),v.scale(),Optional.ofNullable(selected),domain.name().toLowerCase(Locale.ROOT));}
-    @Override public void tick(){if(editor!=null)editor.tick();else if(build!=null)build.tick();if(!storageBusy&&session.claimAutosave(System.nanoTime()))store(false);if(compiledSequence!=session.sequence())compile();}
-    @Override public void onClose(){if(editor!=null){closeEditing();return;}if(help){help=false;return;}if(closing)return;closing=true;if(!storageBusy)store(false);}
-    @Override public void removed(){if(editor!=null)editor.removed();detached=true;generation++;if(previewWork!=null)previewWork.cancel();previewBusy=false;session.view(view());if(!preservedAsCopy){if(!storageBusy)store(false);else checkpointAfterStorage=true;}super.removed();}
-    private void finishClose(){session.view(view());minecraft.setScreen(parent);}
+    @Override public void tick(){
+        if(closing)return;
+        if(editor!=null)editor.tick();else if(build!=null)build.tick();
+        if(!storageBusy && !(editor instanceof ExitPrompt) && session.sequence()!=openedSequence
+                && session.claimAutosave(System.nanoTime()))store(false);
+        if(compiledSequence!=session.sequence())compile();
+    }
+    @Override public void onClose(){
+        if(closing)return;
+        if(editor!=null){closeEditing();return;}
+        if(help){help=false;return;}
+        if(storageBusy){exitRequested=true;return;}
+        if(pristine()){finishClose();return;}
+        if(!session.dirty()){
+            closing=true;
+            if(session.sequence()!=openedSequence)store(false);
+            else {
+                var game=minecraft.gameDirectory.toPath();
+                var id=session.project().projectId();
+                var camera=view();
+                DesignerClientWork.submit(()->{
+                    new ResearchDesignerProjectStore(game).saveView(id,camera);
+                    return true;
+                },ok->{if(!detached)finishClose();},error->{
+                    closing=false;
+                    notice(tr("view_failed")+error.getMessage());
+                    if(!detached)finishClose();
+                });
+            }
+            return;
+        }
+        editor=new ExitPrompt();
+        editor.init(minecraft,width,height);
+    }
+    private final class ExitPrompt extends Screen {
+        ExitPrompt(){super(Component.literal(tr("library.exit")));}
+        @Override protected void init(){
+            int x=width/2-142, y=height/2+14;
+            var save=addRenderableWidget(Button.builder(Component.literal(tr("save")),b->{
+                editor=null;closing=true;store(true);
+            }).bounds(x,y,90,20).build());
+            save.active=session.pendingInputs().isEmpty();
+            if(!save.active) addRenderableWidget(Button.builder(Component.literal(tr("library.reset")),b->{
+                for(var input:session.pendingInputs()) session.discardPending(input.key());
+                rebuildWidgets();
+            }).bounds(x,y+26,284,20).build());
+            addRenderableWidget(Button.builder(Component.literal(tr("library.discard")),b->discard())
+                    .bounds(x+96,y,90,20).build());
+            addRenderableWidget(Button.builder(Component.literal(tr("library.cancel")),b->closeEditing())
+                    .bounds(x+192,y,92,20).build());
+        }
+        @Override public void onClose(){closeEditing();}
+        @Override public void render(GuiGraphics g,int x,int y,float dt){
+            g.fill(0,0,width,height,0xFF0C141D);
+            super.render(g,x,y,dt);
+            g.drawCenteredString(font,getTitle(),width/2,height/2-54,0xFFFFFFFF);
+            g.drawCenteredString(font,font.plainSubstrByWidth(session.project().title(),280),width/2,height/2-36,0xFFA4BAC7);
+            if(!session.pendingInputs().isEmpty())
+                g.drawWordWrap(font,Component.literal(tr("library.pending")),width/2-142,height/2-18,284,0xFFFFCC77);
+        }
+    }
+    private void discard(){
+        if(storageBusy)return;
+        storageBusy=closing=discarding=true;
+        var checkpoint=session.checkpoint();
+        var game=minecraft.gameDirectory.toPath();
+        DesignerClientWork.submit(()->{
+            new ResearchDesignerProjectStore(game).discard(checkpoint);
+            return true;
+        },ok->{
+            storageBusy=false;
+            if(!detached)finishClose();
+        },error->{
+            storageBusy=closing=discarding=false;
+            closeEditing();
+            notice(tr("library.failed",error.getMessage()));
+        });
+    }
+    @Override public void removed(){
+        if(editor!=null)editor.removed();
+        detached=true;generation++;
+        if(previewWork!=null)previewWork.cancel();
+        previewBusy=false;session.view(view());
+        if(!preservedAsCopy&&!discarding&&!storageBusy&&session.sequence()!=openedSequence)store(false);
+        super.removed();
+    }
+    private void finishClose(){preservedAsCopy=true;session.view(view());minecraft.setScreen(parent);}
     ResearchDesignerSession editingSession(){return session;}
     Optional<ResearchDesignerCapture> editingCapture(){return capture;}
     String editingPrimary(){return selected!=null?selected:multiple.stream().sorted().findFirst().orElse(null);}
@@ -166,6 +295,17 @@ public final class ResearchDesignerWorkspaceScreen extends Screen {
     void simulationState(DesignerSimulation.State value){simulation=value;}
     boolean isDetail(Screen value){return editor==value&&!detached&&!closing;}
     void closeDetail(){closeEditing();}
+    void openProjects() {
+        if (capture.isEmpty()) return;
+        if (editor != null) editor.removed();
+        editor = new DesignerProjectsPanel(this);
+        editor.init(minecraft, width, height);
+    }
+    Screen applyScreen(){return editor;}
+    void openApply(){
+        editor=new DesignerApplyScreen(this,null);
+        editor.init(minecraft,width,height);
+    }
     void openExport(){if(editor!=null)editor.removed();editor=new DesignerExportScreen(this);editor.init(minecraft,width,height);}
     void openProperties(){if(editor!=null)editor.removed();editor=new DesignerPolicyPanel(this);editor.init(minecraft,width,height);}
     void closeEditing(){if(editor!=null)editor.removed();editor=null;rebuildWidgets();}
@@ -175,14 +315,17 @@ public final class ResearchDesignerWorkspaceScreen extends Screen {
     public void refreshResources(){session.view(view());restoreView=true;if(build!=null)build.clearArt();compile();loadContextAge();rebuildWidgets();}
     @Override public boolean isPauseScreen(){return false;}
         @Override public void render(GuiGraphics g,int mx,int my,float partial){if(editor!=null)editor.render(g,mx,my,partial);else if(build!=null)build.render(g,mx,my,partial);}
-    @Override public boolean mouseClicked(double x,double y,int button){return editor!=null?editor.mouseClicked(x,y,button):build.mouseClicked(x,y,button);}
-    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){return editor!=null?editor.mouseDragged(x,y,button,dx,dy):build.mouseDragged(x,y,button,dx,dy);}
-    @Override public boolean mouseReleased(double x,double y,int button){return editor!=null?editor.mouseReleased(x,y,button):build.mouseReleased(x,y,button);}
-    @Override public boolean mouseScrolled(double x, double y, double horizontal, double delta){return editor!=null?editor.mouseScrolled(x,y,horizontal, delta):build.mouseScrolled(x,y,horizontal, delta);}
-    @Override public boolean charTyped(char c,int mods){return editor!=null?editor.charTyped(c,mods):build.charTyped(c,mods);}
+    @Override public boolean mouseClicked(double x,double y,int button){if(closing)return true;return editor!=null?editor.mouseClicked(x,y,button):build.mouseClicked(x,y,button);}
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){if(closing)return true;return editor!=null?editor.mouseDragged(x,y,button,dx,dy):build.mouseDragged(x,y,button,dx,dy);}
+    @Override public boolean mouseReleased(double x,double y,int button){if(closing)return true;return editor!=null?editor.mouseReleased(x,y,button):build.mouseReleased(x,y,button);}
+    @Override public boolean mouseScrolled(double x, double y, double horizontal, double delta){if(closing)return true;return editor!=null?editor.mouseScrolled(x,y,horizontal, delta):build.mouseScrolled(x,y,horizontal, delta);}
+    @Override public boolean charTyped(char c,int mods){if(closing)return true;return editor!=null?editor.charTyped(c,mods):build.charTyped(c,mods);}
     @Override public boolean keyPressed(int key,int scan,int mods){
+        if(closing)return true;
+        if(editor instanceof ExitPrompt || editor instanceof DesignerApplyScreen)return editor.keyPressed(key,scan,mods);
+        if(editor instanceof DesignerProjectsPanel && hasControlDown() && key == GLFW.GLFW_KEY_S) return true;
         if(hasControlDown()&&key==GLFW.GLFW_KEY_S){if(hasShiftDown())saveCopy();else store(true);return true;}
         return editor!=null?editor.keyPressed(key,scan,mods):build.keyPressed(key,scan,mods);
     }
-    @Override public boolean keyReleased(int key,int scan,int mods){return editor!=null?editor.keyReleased(key,scan,mods):build.keyReleased(key,scan,mods);}
+    @Override public boolean keyReleased(int key,int scan,int mods){if(closing)return true;return editor!=null?editor.keyReleased(key,scan,mods):build.keyReleased(key,scan,mods);}
 }

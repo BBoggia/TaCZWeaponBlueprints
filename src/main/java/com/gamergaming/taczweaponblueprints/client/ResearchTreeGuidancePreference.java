@@ -64,7 +64,7 @@ public final class ResearchTreeGuidancePreference {
         save();
     }
 
-    /** Returns true the first time the new Tech Tree opens, so its key is shown once without being asked for. */
+    /** Show the navigation hint once. The full key is available from the help button. */
     public synchronized boolean claimTechTreeLegend() {
         load();
         if (techTreeLegendShown) {

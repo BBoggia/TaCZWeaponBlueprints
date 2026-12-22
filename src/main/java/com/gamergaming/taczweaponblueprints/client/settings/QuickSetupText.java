@@ -32,19 +32,50 @@ final class QuickSetupText {
     }
     static Component hint(QuickControl control, SettingsPresentation.Summary summary) {
         var state = summary.controls().get(control.presentationField());
+        String value = SettingsValues.scalar(QuickSetupSettings.selected(control, summary));
         Component details = switch (control) {
-            case PACE -> text("pace_hint", Component.translatable(QuickSetupSettings.choiceKey(QuickControl.DISCOVERY,
-                            summary.controls().get("balancePreset").stored())),
-                    number(summary, "scrapLootPercent"), number(summary, "researchCostPercent"),
-                    number(summary, "tierTwoResearchCostPercent"), number(summary, "tierThreeResearchCostPercent"));
-            case AMMO_RESEARCH, ATTACHMENT_RESEARCH -> text("domain_hint", category(state));
-            case RESEARCH_ACCESS -> text("access_hint", onOff(summary.researchTiers()));
-            case CRAFTING_TIERS -> text(summary.specialCraftingRules() ? "crafting_custom_hint" : "crafting_hint");
-            case DISCOVERY -> text("discovery_hint", String.format(Locale.ROOT, "%.1f", summary.discovery().lootChance() * 100),
-                    summary.discovery().minimumLootRolls(), summary.discovery().maximumLootRolls(),
-                    Component.translatable("config.taczweaponblueprints.blueprint.maximumUndiscoveredVisibility." + summary.discovery().maximumUndiscoveredVisibility().name()));
-            case COSTS -> text("costs_hint", currency(summary));
-            default -> Component.translatable(QuickSetupSettings.labelKey(control) + ".hint");
+            case PACE -> {
+                if (summary.costMode().equals("ITEMS_ONLY")) yield text("pace.loot." + value);
+                var hint = text("pace." + value);
+                if (value.equals("CUSTOM")) {
+                    hint.append(" ").append(text("pace.values", stored(summary, "researchCostPercent")));
+                    if (summary.researchTiers()) {
+                        hint.append(" ").append(text("pace.tiers", stored(summary, "tierTwoResearchCostPercent"),
+                                stored(summary, "tierThreeResearchCostPercent")));
+                    }
+                }
+                yield hint;
+            }
+            case AMMO_RESEARCH, ATTACHMENT_RESEARCH -> text("domain." + value, category(state));
+            case RESEARCH_ACCESS -> text("access." + value, onOff(summary.researchTiers()));
+            case ANALYZER -> {
+                var hint = text("analyzer." + value);
+                if (value.equals("SINGLE") && stored(summary, "researchDataBehavior").equals("ANALYSIS")) {
+                    hint.append(" ").append(Component.translatable("config.taczweaponblueprints.blueprint.singleAnalyzerDataTier."
+                            + stored(summary, "singleAnalyzerDataTier")));
+                }
+                yield hint;
+            }
+            case CRAFTING_TIERS -> {
+                var hint = text("crafting." + value);
+                if (summary.specialCraftingRules()) hint.append(" ").append(text("crafting.overrides"));
+                yield hint;
+            }
+            case DISCOVERY -> {
+                var discovery = summary.discovery();
+                var visibility = Component.translatable("config.taczweaponblueprints.blueprint.maximumUndiscoveredVisibility."
+                        + discovery.maximumUndiscoveredVisibility().name());
+                if (discovery.lootChance() == 0 || discovery.maximumLootRolls() == 0)
+                    yield text("discovery.none", visibility);
+                var rolls = discovery.minimumLootRolls() == discovery.maximumLootRolls()
+                        ? Integer.toString(discovery.maximumLootRolls())
+                        : discovery.minimumLootRolls() + "–" + discovery.maximumLootRolls();
+                yield text(rolls.equals("1") ? "discovery.single" : "discovery_hint",
+                        String.format(Locale.ROOT, "%.1f", discovery.lootChance() * 100), rolls, visibility);
+            }
+            case COSTS -> text("costs." + value, currency(summary));
+            case BLUEPRINTS, RESEARCH, EARLIER_RESEARCH, GUNSMITH, BALLISTICS_RESEARCHER ->
+                    text(control.name().toLowerCase(Locale.ROOT) + "." + value);
         };
         if (control == QuickControl.RESEARCH_ACCESS && !SettingsValues.booleanValue(summary.controls().get("enableResearch").effective().orElseThrow()))
             details = text("access_dormant").append(" ").append(details);
@@ -53,7 +84,7 @@ final class QuickSetupText {
         return state.reasonKey().isEmpty() ? details
                 : Component.translatable(state.reasonKey()).append(" ").append(details);
     }
-    private static String number(SettingsPresentation.Summary summary, String field) {
+    private static String stored(SettingsPresentation.Summary summary, String field) {
         return SettingsValues.scalar(summary.controls().get(field).stored());
     }
     static Component compact(SettingsPresentation.Summary summary) {

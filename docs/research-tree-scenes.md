@@ -1,13 +1,74 @@
 # Tech Tree scene boundary
 
-Audience: developers integrating or replacing the Research Bench layout.
+## Live Tech Tree
 
-The scene API separates current public research information from reusable geometry.
-The Research Bench's Tech Tree uses the validated branch scene through
-`ResearchTreeCanvas.setSceneContent`. `ResearchTreeSceneRenderer` paints compact
-tiles, prerequisite junctions, routes, and branch regions. The screen retains
-selection, preview, research, and gesture orchestration. An opt-in development
-task also compares three scene engines without opening Minecraft.
+`TechTreeSheetScreen` handles the Research Bench, Portable Research and
+the read-only view from the Blueprint Journal. Classic and project profiles
+share navigation, selection and search. A result for a visible project
+reward leads to its owning tile. The server decides which rewards may
+appear. Keep hidden members out of names, icons and search results.
+
+Keep layout changes separate from balance, inventory and knowledge changes.
+During a refresh, retain the current view where it remains valid. Treat
+unchecked prices as unknown. An outdated response must never replace a
+newer selection or enable a purchase. See the
+[manual checks](research-tree-manual-qa.md#live-tech-tree) for input and
+multiplayer scenarios.
+
+## Sheet view confirmation and details
+
+Classic uses server previews for the selected purchase and bounded
+server affordability batches for other direct-learning targets. Unchecked
+blueprints remain unconfirmed; a published base price cannot establish
+readiness. Printing uses the selected preview because route affordability
+batches apply only to direct learning.
+
+Both research result modes carry an opaque quote identity in the existing
+preview and action fields. Printing and learning have different identity
+formats. The server requires the matching current identity before either
+purchase. NeoForge protocol `neoforge-12` requires matching clients and servers.
+A hold captures its quote and duration at the first press, cancels when its
+purchase changes, and requires release before another hold. Paging through materials preserves the review of an unchanged quote.
+A change in the quoted balance or payment eligibility resets the path review.
+
+The sheet inspector uses the shared scrollable detail body and material-page
+protocol. Scroll and keyboard input inside the body stay inside that body;
+The purchase action stays below it. Requirement groups retain hidden and
+external alternative counts without disclosing those identities. Selection
+results are correlated with their requests so late success or failure cannot
+overwrite newer browsing input.
+
+## Bench review and confirmation
+
+Only a selected tile opens the inspector. A view narrower than 440 GUI
+units or shorter than 260 uses an overlay. The overlay and View options
+own their controls, scrolling and keyboard focus. A docked inspector
+returns its space to the tree on dismissal.
+
+Classic requests a step breakdown only when the player opens a path
+review. The server checks the container, selection, publication and quote
+identity before returning ordered steps. Material indices refer to the
+combined quote. The material pages remain available for large lists.
+When the server verifies the quote but withholds a private or oversized
+dependency graph, the review explains the limit and shows only the total
+and step count. A rejected, mismatched or timed-out request cannot enable
+confirmation.
+
+A project quote carries its action, currency balance, material allocations
+and any actual reductions for known rewards. The client combines identical
+sets of alternatives across steps. Tags stay separate from item lists.
+A menu counter invalidates the current inspection when server inventory
+changes would otherwise be invisible to the open bench. Inspection can
+retry, but confirmation requires fresh player input and the current
+server-issued offer. Neither opening a review nor expanding a row spends
+anything.
+
+## Historical canvas and development tools
+
+The sections below document the earlier canvas, comparison tools and
+shared geometry. The live Research Bench uses the sheet described above.
+Canvas-specific shortcuts, screenshots, thresholds and minimap behavior
+apply only to those earlier implementations.
 
 ## Research Bench consumer
 
@@ -550,27 +611,3 @@ anchors; changed label dimensions are measured again. Offscreen or disabled
 labels become hidden, and toggling either direction clears hit targets until
 the next render. Hit testing also rejects geometry from a previous camera or
 canvas rectangle.
-
-
-## Sheet view confirmation and details
-
-The sheet view uses server previews for the selected purchase and bounded
-server affordability batches for other direct-learning targets. Unchecked
-blueprints remain unconfirmed; a published base price cannot establish
-readiness. Printing uses the selected preview because route affordability
-batches apply only to direct learning.
-
-Both research result modes carry an opaque quote identity in the existing
-preview and action fields. Printing and learning have different identity
-formats. The server requires the matching current identity before either
-purchase. NeoForge protocol `neoforge-5` requires matching clients and servers.
-A hold captures its quote and duration at the first press, cancels when its
-purchase changes, and requires release before another hold. Balance-only
-refreshes and material-page changes preserve an otherwise unchanged quote.
-
-The sheet inspector uses the shared scrollable detail body and material-page
-protocol. Scroll and keyboard input inside the body stay inside that body;
-Research remains fixed below it. Requirement groups retain hidden and
-external alternative counts without disclosing those identities. Selection
-results are correlated with their requests so late success or failure cannot
-overwrite newer browsing input.

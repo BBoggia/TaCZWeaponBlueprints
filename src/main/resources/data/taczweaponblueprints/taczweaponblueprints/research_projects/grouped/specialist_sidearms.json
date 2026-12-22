@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/specialist_sidearms",
+  "kind": "project",
+  "display": {
+    "name": "Specialist Sidearms",
+    "icon": "minecraft:redstone_torch",
+    "description": "Add a burst-fire sidearm and a heavy tactical pistol to your kit."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:sidearms",
+    "rank": 2
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:b93r"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:hk_mk23"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/service_pistols"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 16,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 8
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 6
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

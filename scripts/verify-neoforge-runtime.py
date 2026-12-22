@@ -169,7 +169,8 @@ def client_command(game, flags, name='WRBCoreQA'):
 def launch(command, game, log_path):
     log = log_path.open('w')
     try:
-        return subprocess.Popen(command, cwd=game, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        return subprocess.Popen(command, cwd=game, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                                env={**os.environ, 'ALSOFT_DRIVERS': 'null'})
     finally:
         log.close()
 
@@ -310,7 +311,7 @@ max-players=4
 motd=WRB packaged verification
 ''')
     for game in (client, peer) if peer else (client,):
-        (game / 'options.txt').write_text('onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:3\nsimulationDistance:5\nguiScale:2\nmaxFps:60\n')
+        (game / 'options.txt').write_text('soundCategory_master:0.0\nnarrator:0\nonboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:3\nsimulationDistance:5\nguiScale:2\nmaxFps:60\n')
     flags = ['-Dwrb.verifyPackaged=true', '-Dwrb.expectedArtifactHash=' + inputs['sha256']]
     actual_suite = suite
     if suite in ('features', 'emi', 'jei'):

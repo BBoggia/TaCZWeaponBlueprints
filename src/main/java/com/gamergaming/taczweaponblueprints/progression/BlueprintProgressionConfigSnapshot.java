@@ -236,6 +236,13 @@ public record BlueprintProgressionConfigSnapshot(
      */
     public BlueprintResearchPolicy apply(BlueprintResearchPolicy policy,
             com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionPolicySnapshot tiers) {
+        return applyForMember(policy, tiers, false);
+    }
+
+    /** Only identified project rewards resume authored detail on discovery. Classic keeps its own ceiling. */
+    public BlueprintResearchPolicy applyForMember(BlueprintResearchPolicy policy,
+            com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionPolicySnapshot tiers,
+            boolean projectMember) {
         if (policy == null) {
             throw new IllegalArgumentException("research policy cannot be null");
         }
@@ -244,6 +251,8 @@ public record BlueprintProgressionConfigSnapshot(
             visibility = JournalVisibility.HIDDEN;
         } else if (policy.learned()) {
             visibility = JournalVisibility.FULL;
+        } else if (projectMember && policy.discovered()) {
+            visibility = policy.visibility();
         } else {
             visibility = policy.visibility().atMost(maximumUndiscoveredVisibility);
         }

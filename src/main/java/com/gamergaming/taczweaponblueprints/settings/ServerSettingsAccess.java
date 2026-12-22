@@ -39,6 +39,9 @@ public final class ServerSettingsAccess {
                 Session session = SESSIONS.remove(player);
                 if (!allowed) status = SettingsTransaction.Status.DENIED;
                 else if (session == null || now > session.expires()) status = SettingsTransaction.Status.EXPIRED;
+                else if (request.plan().changes().containsKey(SettingsProfiles.FIELD)
+                        && !loadedProfile(SettingsValues.scalar(request.plan().changes().get(SettingsProfiles.FIELD))))
+                    status = SettingsTransaction.Status.INVALID;
                 else status = transaction.apply(session.baseline(), request.plan(), true);
             } else SESSIONS.remove(player);
             SettingsSnapshot snapshot = transaction.capture(UUID.randomUUID(), allowed, profile());
@@ -80,6 +83,11 @@ public final class ServerSettingsAccess {
         return BlueprintDataManager.SERVER.catalogPublication().revision() + ":" + BlueprintResearchDataManager.INSTANCE.revision()
                 + ":" + BlueprintProgressionPolicyManager.INSTANCE.publication().identity();
     }
+    private static boolean loadedProfile(String raw) {
+        var id = net.minecraft.resources.ResourceLocation.tryParse(raw);
+        return id != null && BlueprintResearchDataManager.INSTANCE.snapshot().profiles().containsKey(id);
+    }
+
     private static SettingsPresentation.Profile profile() {
         String id = ModConfigs.BLUEPRINT.activeResearchProfile.getUnconditional();
         if (ProgressionPolicyAccessService.acquire(ProgressionPolicyAccessService.Mode.CURRENT_ONLY).isEmpty())

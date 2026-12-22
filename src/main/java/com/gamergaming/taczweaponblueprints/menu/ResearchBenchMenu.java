@@ -3,6 +3,10 @@ package com.gamergaming.taczweaponblueprints.menu;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectService;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectPlanner;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchNodeId;
 
 import com.gamergaming.taczweaponblueprints.capabilities.IPlayerRecipeData;
 import com.gamergaming.taczweaponblueprints.capabilities.PlayerProgressionLimits;
@@ -17,6 +21,7 @@ import com.gamergaming.taczweaponblueprints.progression.ResearchCostMode;
 import com.gamergaming.taczweaponblueprints.progression.ResearchGuidanceSnapshot;
 import com.gamergaming.taczweaponblueprints.progression.ResearchPathAuthority;
 import com.gamergaming.taczweaponblueprints.progression.ResearchPathUnlockPlanner;
+import com.gamergaming.taczweaponblueprints.progression.ResearchStepCost;
 import com.gamergaming.taczweaponblueprints.progression.ResearchRouteEvaluationService;
 import com.gamergaming.taczweaponblueprints.progression.ResearchRouteFailureReporter;
 import com.gamergaming.taczweaponblueprints.progression.ResearchRouteFingerprint;
@@ -70,6 +75,13 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
 
     private final boolean portable;
     private final com.gamergaming.taczweaponblueprints.progression.StationSetup.ResearchAccess openingAccessMode;
+    private ProjectService.Offer projectOffer;
+    // A bench has no inventory slots. Notify the owner even when the server changes
+    // a stack without sending a player inventory update. Each quote can signal once.
+    private final DataSlot projectResources = DataSlot.standalone();
+
+    public int projectResourceRevision() { return projectResources.get(); }
+
     public boolean portable() { return portable; }
     public ResearchWorkbenchTier physicalTier() { return workbenchTier; }
     public static ResearchBenchMenu portable(int id, Inventory inventory) {
@@ -133,6 +145,7 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
             refreshRouteGuidanceAvailability();
         }
         addDataSlot(routeGuidanceAvailable);
+        addDataSlot(projectResources);
     }
 
     public ResearchSelectionPreview preview() {
@@ -214,6 +227,10 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
         if (player == null || action == null
                 || player.containerMenu != this || !stillValid(player)) {
             return Optional.empty();
+        }
+        if (!ProjectAccess.classicBench()) {
+            clearAuthoritativeSelection(player);
+            return Optional.of(new ActionResult(action, requestedId, ActionResultCode.STALE_PREVIEW));
         }
         if (!ResearchBenchResearchActionValidator.accepts(
                 action, selectedBlueprint(), requestedId)) {
@@ -422,8 +439,13 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
      */
     @Override
     public void broadcastChanges() {
-        if (owner instanceof ServerPlayer) {
+        if (owner instanceof ServerPlayer player) {
             refreshRouteGuidanceAvailability();
+            if (player.containerMenu == this && projectOffer != null && !projectOffer.resourcesMatch()) {
+                cancelProjectOffer();
+                projectResources.set((projectResources.get() + 1) & 0x7fff);
+                NetworkHandler.syncResearchCurrency(player);
+            }
         }
         super.broadcastChanges();
         if (selectedBlueprint != null
@@ -444,7 +466,7 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
             int requestId,
             long publicationGeneration,
             List<ResourceLocation> targetIds) {
-        if (player == null || requestId < 1 || publicationGeneration == Long.MIN_VALUE
+        if (!ProjectAccess.classicBench() || player == null || requestId < 1 || publicationGeneration == Long.MIN_VALUE
                 || targetIds == null || targetIds.isEmpty()
                 || targetIds.size() > ResearchAffordabilitySnapshot.MAX_TARGETS_PER_BATCH
                 || targetIds.stream().anyMatch(java.util.Objects::isNull)
@@ -710,7 +732,10 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
         try {
             return ResearchRouteEvaluationService.guidanceSnapshot(prepared.evaluation(),
                     BlueprintResearchDataManager.INSTANCE.treeFor(prepared.playerData()), prepared.costMode())
-                    .map(GuidanceResult::success).orElseGet(GuidanceResult::rejected);
+                    .map(summary -> new GuidanceResult(GuidanceResultCode.SUCCESS, Optional.of(summary),
+                            prepared.evaluation().path().map(path -> ResearchStepCost.from(summary, path))
+                                    .orElseGet(java.util.List::of)))
+                    .orElseGet(GuidanceResult::rejected);
         } catch (RuntimeException exception) {
             ResearchRouteFailureReporter.report("route review construction", exception);
             return GuidanceResult.rejected();
@@ -720,7 +745,7 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
     private Optional<PreparedRouteEvaluation> prepareRouteEvaluation(
             ServerPlayer player,
             ResourceLocation targetId) {
-        if (player == null || targetId == null) {
+        if (player == null || targetId == null || !ProjectAccess.classicBench()) {
             return Optional.empty();
         }
         var config = ModConfigs.BLUEPRINT.progressionSnapshot();
@@ -781,8 +806,10 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
                                     player.isCreative(),
                                     directPathResearch,
                                     config.blueprintsEnabled(),
-                                    Optional.of(ids -> ResearchRouteEligibilityService
-                                            .evaluate(player, ids, workbenchContext)),
+                                    Optional.of(ids -> ids.stream().allMatch(id -> data.hasBlueprint(id.toString())
+                                            || ProjectAccess.classic(id))
+                                            ? ResearchRouteEligibilityService.evaluate(player, ids, workbenchContext)
+                                            : ResearchRouteEligibilityService.Evaluation.unavailable()),
                                     plan -> com.gamergaming.taczweaponblueprints.progression
                                             .fragment.BlueprintFragmentResearchService
                                             .adjustRuntimePlan(plan, data)))
@@ -830,6 +857,45 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
         return player == null || player.getServer() == null
                 ? -1L
                 : player.getServer().getTickCount();
+    }
+
+
+    /** Only the current menu owns the consent token. The client never supplies a plan. */
+    public Optional<ProjectService.Offer> previewProject(ServerPlayer player, ResourceLocation node) {
+        cancelProjectOffer();
+        projectOffer = authoritativeWorkbenchContext(player)
+                .flatMap(context -> ProjectService.prepare(player, context, node)).orElse(null);
+        return Optional.ofNullable(projectOffer);
+    }
+
+    public void cancelProjectOffer() {
+        if (projectOffer != null) projectOffer.cancel();
+        projectOffer = null;
+    }
+
+    public ProjectPlanner.Evaluation<ProjectService.Offer> inspectProject(ServerPlayer player, ResourceLocation node,
+            java.util.Set<ResearchNodeId> visible) {
+        cancelProjectOffer();
+        var context = authoritativeWorkbenchContext(player);
+        if (context.isEmpty() || ProjectAccess.classicBench())
+            return ProjectPlanner.Evaluation.refused(ProjectPlanner.Failure.CHANGED);
+        if (!ResearchPlanningAdmission.admitInteractive(serverTick(player)))
+            return ProjectPlanner.Evaluation.refused(ProjectPlanner.Failure.BUSY);
+        var quote = ProjectService.evaluate(player, context.get(), node, visible::contains);
+        // Refused offers also watch the inputs so collecting missing materials updates the panel.
+        projectOffer = quote.value().orElse(null);
+        return quote;
+    }
+
+    public Optional<ProjectService.Result> confirmProject(ServerPlayer player, java.util.UUID token) {
+        var offer = projectOffer;
+        if (offer == null || !offer.affordable() || !offer.token().equals(token)) return Optional.empty();
+        projectOffer = null;
+        if (player.containerMenu != this || !stillValid(player) || ProjectAccess.classicBench()) {
+            offer.cancel();
+            return Optional.empty();
+        }
+        return offer.confirm(player, token);
     }
 
     /** Re-derives the server-owned workstation identity from the live two-block structure. */
@@ -921,8 +987,13 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
 
     public record GuidanceResult(
             GuidanceResultCode code,
-            Optional<ResearchGuidanceSnapshot> snapshot) {
+            Optional<ResearchGuidanceSnapshot> snapshot, java.util.List<ResearchStepCost> steps) {
+        public GuidanceResult(GuidanceResultCode code, Optional<ResearchGuidanceSnapshot> snapshot) {
+            this(code, snapshot, java.util.List.of());
+        }
         public GuidanceResult {
+            steps = java.util.List.copyOf(steps);
+            ResearchStepCost.validate(snapshot == null ? null : snapshot.orElse(null), steps);
             snapshot = snapshot == null ? Optional.empty() : snapshot;
             if (code == null || (code == GuidanceResultCode.SUCCESS) != snapshot.isPresent()) {
                 throw new IllegalArgumentException("research guidance result is invalid");
@@ -996,7 +1067,7 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
             ArrayList<ResearchAffordabilitySnapshot.Entry> entries) {
         private PendingAffordabilityBatch {
             targetIds = targetIds == null ? List.of() : List.copyOf(targetIds);
-            if (player == null || requestId < 1 || publicationGeneration == Long.MIN_VALUE
+            if (!ProjectAccess.classicBench() || player == null || requestId < 1 || publicationGeneration == Long.MIN_VALUE
                     || targetIds.isEmpty()
                     || targetIds.size()
                             > ResearchAffordabilitySnapshot.MAX_TARGETS_PER_BATCH
@@ -1062,6 +1133,8 @@ public final class ResearchBenchMenu extends AbstractContainerMenu {
 
     @Override
     public void removed(Player player) {
+        if (player instanceof ServerPlayer server) NetworkHandler.closeResearchMap(server,this);
+        cancelProjectOffer();
         cancelAffordabilityBatch();
         super.removed(player);
     }

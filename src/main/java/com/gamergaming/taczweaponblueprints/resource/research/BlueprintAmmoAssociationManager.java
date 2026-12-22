@@ -155,6 +155,14 @@ public final class BlueprintAmmoAssociationManager {
                 PublicationState.INVALIDATED);
     }
 
+    public void restoreAfterAbortedReload(BlueprintAmmoAssociationSnapshot saved, long catalogRevision) {
+        long revision = PublicationRevision.next(publication.revision());
+        var restored = new BlueprintAmmoAssociationSnapshot(catalogRevision, revision,
+                saved.gunBlueprintIds(), saved.ammoBlueprintIds(), saved.ammoByGun(), saved.gunsByAmmo(),
+                saved.ambiguousGunBlueprintIds(), saved.ambiguousGunsByAmmo(), saved.rejectedGunLinks());
+        publication = new Publication(restored, revision, catalogRevision, PublicationState.READY);
+    }
+
     public void clear() {
         publication = Publication.EMPTY;
     }

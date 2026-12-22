@@ -49,9 +49,6 @@ public final class CraftingWorkbenchItem extends BlockItem {
         tooltip.add(Component.translatable(
                 "item.taczweaponblueprints.crafting_workbench.tooltip.tier",
                 tier.level()).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable(
-                "item.taczweaponblueprints.crafting_workbench.tooltip.footprint")
-                .withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, level, tooltip, flag);
     }
 }

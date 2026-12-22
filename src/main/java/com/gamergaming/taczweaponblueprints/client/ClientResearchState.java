@@ -11,6 +11,16 @@ import com.gamergaming.taczweaponblueprints.research.tree.ResearchTechTreePresen
 
 /** One atomic client publication for the Journal and its matching research tree. */
 public final class ClientResearchState {
+    record MapMode(long generation, boolean typed, java.util.UUID disclosure) {
+        static final MapMode EMPTY = new MapMode(Long.MIN_VALUE, false,
+                com.gamergaming.taczweaponblueprints.network.ProjectQuery.NONE);
+    }
+    private static volatile MapMode mapMode = MapMode.EMPTY;
+    static MapMode mapMode() { return mapMode; }
+    static synchronized void announce(MapMode next) {
+        if (next.generation() >= mapMode.generation()) mapMode = next;
+    }
+
     private static volatile Publication publication = Publication.EMPTY;
     private static long pendingJournalGeneration = Long.MIN_VALUE;
     private static long pendingTreeGeneration = Long.MIN_VALUE;
@@ -85,6 +95,9 @@ public final class ClientResearchState {
     }
 
     public static synchronized void clear() {
+        ResearchSheetGeometry.clear();
+        ResearchSheetNavigation.disconnect();
+        mapMode = MapMode.EMPTY;
         publication = Publication.EMPTY;
         clearPending();
     }

@@ -145,6 +145,18 @@ public final class ResearchDesignerCompiler {
                 try { decode(BlueprintResearchRule.CODEC, rule); }
                 catch (RuntimeException e) { issue("invalid_policy", node.id(), pointer + "/policy", message(e), "Correct the policy values shown in this node."); }
             }
+            for (var sourceNode : draft.projects()) {
+                var node = sourceNode.json();
+                var id = node.get("id").getAsString();
+                if (!profile.id().equals(node.get("profile").getAsString()))
+                    issue("wrong_profile", id, "/draft/projects", "The project belongs to another profile.", "Restore its original profile.");
+                for (var grant : node.getAsJsonArray("grants")) {
+                    var member = grant.getAsJsonObject();
+                    if ("blueprint".equals(member.get("type").getAsString()) && !assigned.contains(member.get("id").getAsString()))
+                        issue("missing_member", id, "/draft/projects", "Missing member " + member.get("id"), "Restore the entry or split its project.");
+                }
+                put("research_projects", project.namespace() + ":designer/projects/" + DesignerJson.digest(id.getBytes(java.nio.charset.StandardCharsets.UTF_8)), node, id);
+            }
             var bundle = new JsonObject(); bundle.addProperty("format", 3); bundle.addProperty("tree", tree.id()); bundle.add("entries", entries);
             var members = new JsonArray(); memberships.forEach((branch, ids) -> {
                 var membership = new JsonObject(); membership.addProperty("branch", branch); membership.add("members", ids); members.add(membership);
@@ -170,6 +182,91 @@ public final class ResearchDesignerCompiler {
                         diagnostics.add(new Diagnostic("domain_disabled", Severity.WARNING, "profile", "/draft/profile/definition/domain_policies",
                                 domain.name().toLowerCase(Locale.ROOT) + " contains nodes but its effective category gate hides or disables research.",
                                 "Check this profile's category gates and the captured server category settings if these nodes should be available."));
+                }
+                if (!draft.projects().isEmpty()) {
+                    var context = new DesignerCapturedContext(capture.orElseThrow(() -> new IllegalArgumentException("Open the matching capture to validate projects.")));
+                    var publication = DesignerProjects.resolve(snapshot, context, profile.id());
+                    var graph = publication.active().orElseThrow();
+                    if (!snapshot.definitions().unlocks().isEmpty()) {
+                        var grid = DesignerProjects.grid(context.capture());
+                        var restricted = new HashSet<ResourceLocation>();
+                        for (var rule : snapshot.definitions().unlocks().values())
+                            if (rule.grid()) restricted.add(rule.output().id());
+                        for (var route : grid.entrySet()) {
+                            if (diagnostics.size() >= 999) break;
+                            if (!restricted.contains(route.getValue().id())) continue;
+                            var key = route.getKey();
+                            boolean covered = publication.grid().containsKey(key);
+                            boolean available = covered && publication.bindings().containsKey(key);
+                            String status = !covered ? "Unrestricted alternative" : !available ? "Unavailable permission" : "Requires research";
+                            diagnostics.add(new Diagnostic("grid_coverage", available ? Severity.INFO : Severity.WARNING,
+                                    key.toString(), "/draft/projects", key + " → " + route.getValue().id() + " · " + status,
+                                    "Only ordinary player crafting grids are covered. Check special recipes, machines and stonecutting separately."));
+                        }
+                        var routes = DesignerWorkbenchRoutes.decode(context.capture());
+                        var features = DesignerCapturedSettings.features(context.capture());
+                        var outputs = new HashSet<com.gamergaming.taczweaponblueprints.research.catalog.RecipeBinding.Output>();
+                        for (var id : publication.managed().keySet()) {
+                            var route = routes.get(id);
+                            if (route != null) route.identity().ifPresent(outputs::add);
+                        }
+                        for (var entry : routes.entrySet()) {
+                            if (diagnostics.size() >= 999) break;
+                            var route = entry.getValue();
+                            var id = entry.getKey();
+                            boolean managed = publication.managed().containsKey(id);
+                            if (!managed && !route.identity().filter(outputs::contains).isPresent()) continue;
+                            var stations = new TreeSet<>(route.stations());
+                            if (managed && features.enforceCraftingTiers()) {
+                                int required = publication.managed().get(id).craftingTier();
+                                stations.removeIf(station -> com.gamergaming.taczweaponblueprints.progression.workbench
+                                        .CraftingWorkbenchTierResolver.resolve(station, features).tier().level() < required);
+                            }
+                            boolean gap = !managed || stations.isEmpty() || !publication.bindings().containsKey(id);
+                            String reason = !managed ? "Another recipe for this result remains unrestricted"
+                                    : !publication.bindings().containsKey(id) ? "The permission is unavailable"
+                                    : stations.isEmpty() ? "No captured Workbench accepts this recipe"
+                                    : "Matching Workbenches " + stations;
+                            diagnostics.add(new Diagnostic("workbench_coverage", gap ? Severity.WARNING : Severity.INFO,
+                                    id.toString(), "/draft/projects", id + " · " + reason,
+                                    "Check installed recipes, Workbench tabs, tier settings and filters before export."));
+                        }
+                    }
+                    if (DesignerProjects.needsProfileAccess(project))
+                        diagnostics.add(new Diagnostic("project_profile_access", Severity.WARNING, "profile", "/draft/profile",
+                                "Profile defaults hide or disable research projects.", "Open Projects and review profile access before export."));
+                    var icons = capture.orElseThrow().json().getAsJsonObject("registry_facts").getAsJsonObject("items");
+                    for (var node : graph.nodes().values()) {
+                        if (node.definition().isEmpty()) continue;
+                        var definition = node.definition().get();
+                        if (com.gamergaming.taczweaponblueprints.progression.project.ProjectPrice.needsPrice(node)
+                                && diagnostics.size() < 999)
+                            diagnostics.add(new Diagnostic("project_price_missing", Severity.WARNING,
+                                    definition.display().name(), "/draft/projects",
+                                    "No active cost for " + definition.display().name() + ". Direct research is blocked.",
+                                    "Add a cost supported by the server or explicitly enable free research."));
+                        for (var grant : definition.grants()) {
+                            if (grant.key().type() != com.gamergaming.taczweaponblueprints.research.catalog.UnlockKey.Type.BLUEPRINT
+                                    || definition.acquisitionOf(grant.key()) == com.gamergaming.taczweaponblueprints.research.catalog.ResearchNodeDefinition.Acquisition.BLUEPRINT_ONLY)
+                                continue;
+                            if (diagnostics.size() < 999 && !BlueprintResearchPolicyResolver.definitionFor(
+                                    snapshot, catalog, graph.profile(), grant.key().id()).researchEnabled())
+                                diagnostics.add(new Diagnostic("project_reward_disabled", Severity.WARNING,
+                                        definition.display().name(), "/draft/projects",
+                                        "Research is disabled for " + grant.key().id() + ".",
+                                        "Enable research for this reward or require it as an external blueprint."));
+                        }
+                        if (icons != null && !icons.has(definition.display().icon().toString()) && diagnostics.size() < 999)
+                            diagnostics.add(new Diagnostic("unverified_icon", Severity.WARNING, node.identity().toString(), "/draft/projects",
+                                    "The captured items do not include icon " + definition.display().icon(), "Verify the item on the target installation."));
+                        if (definition.grants().stream().anyMatch(g -> definition.acquisitionOf(g.key()) == com.gamergaming.taczweaponblueprints.research.catalog.ResearchNodeDefinition.Acquisition.BLUEPRINT_ONLY)
+                                && diagnostics.size() < 999)
+                            diagnostics.add(new Diagnostic("external_reward", Severity.WARNING, node.identity().toString(), "/draft/projects",
+                                    "This project depends on an external blueprint.", "Verify its supply on the target installation."));
+                        if (node.definition().isPresent() && !node.available() && diagnostics.size() < 999)
+                            diagnostics.add(new Diagnostic("unavailable_project", Severity.WARNING, node.identity().toString(), "/draft/projects",
+                                    "This project is unavailable.", "Check category settings, blocked rewards and provider dependencies."));
+                    }
                 }
                 validateMaterials(resources, "");
                 if (hasErrors()) return result(null);
@@ -238,8 +335,8 @@ public final class ResearchDesignerCompiler {
             var context = capture.orElseThrow().json(); var origin = root.getAsJsonObject("origin");
             if (origin.has("content_fingerprint") && !origin.get("content_fingerprint").getAsString().equals(capture.orElseThrow().fingerprint()))
                 issue("stale_context", "project", "/origin", "Capture fingerprint differs from this project's origin.", "Use the original capture or explicitly rebase the project.");
-            var assumed = root.getAsJsonObject("settings_assumptions");
-            var capturedSettings = context.getAsJsonObject("settings");
+            var assumed = ResearchDesignerCapture.comparableSettings(root.getAsJsonObject("settings_assumptions"));
+            var capturedSettings = ResearchDesignerCapture.comparableSettings(context.getAsJsonObject("settings"));
             for (var key : List.of("raw", "effective")) if (assumed.has(key) && !Objects.equals(assumed.get(key), capturedSettings.get(key)))
                 issue("settings_mismatch", "project", "/settings_assumptions/" + key,
                         "Project settings assumptions differ from the capture.", "Choose a matching context or explicitly rebase the assumptions.");
@@ -286,7 +383,7 @@ public final class ResearchDesignerCompiler {
 
     public static BlueprintResearchSnapshot decodeResources(JsonObject resources) {
         checkCancelled();
-        if (!Set.of("blueprint_tags", "research_profiles", "research_rules", "research_tree_groups",
+        if (!Set.of("research_projects", "research_unlocks", "blueprint_tags", "research_profiles", "research_rules", "research_tree_groups",
                 "research_tech_trees", "research_tech_tree_entries", "research_automatic_placement_profiles",
                 "research_data", "analysis_reconstruction").containsAll(resources.keySet()))
             throw new IllegalArgumentException("Unsupported compiled resource family");
@@ -298,7 +395,10 @@ public final class ResearchDesignerCompiler {
                 family(resources, "research_tech_tree_entries", ResearchTechTreeEntryBundle.CODEC),
                 family(resources, "research_automatic_placement_profiles", ResearchAutomaticPlacementProfile.CODEC));
         return snapshot.withResearchData(new ResearchDataSnapshot(family(resources, "research_data", ResearchDataPolicy.CODEC),
-                family(resources, "analysis_reconstruction", AnalysisReconstructionDefinition.CODEC)));
+                family(resources, "analysis_reconstruction", AnalysisReconstructionDefinition.CODEC)))
+                .withDefinitions(new com.gamergaming.taczweaponblueprints.research.catalog.ResearchDefinitions(
+                        family(resources, "research_projects", ResearchDefinitionCodecs.PROJECT),
+                        family(resources, "research_unlocks", ResearchDefinitionCodecs.UNLOCK)));
     }
     private static <T> Map<ResourceLocation, T> family(JsonObject resources, String name, Codec<T> codec) {
         var result = new TreeMap<ResourceLocation, T>(); var source = resources.getAsJsonObject(name);

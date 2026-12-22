@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/field_basics",
+  "kind": "individual",
+  "display": {
+    "name": "Field Basics",
+    "icon": "minecraft:paper",
+    "description": "Start with the CZ 75. Its blueprint opens the six weapon branches."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:fieldcraft",
+    "rank": 0
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:cz75"
+    }
+  ],
+  "requirements": [],
+  "cost": {
+    "points": 4,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 2
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 1
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

@@ -21,6 +21,10 @@ public final class ResearchDesignerStructure {
     }
     public static Proposal reset(ResearchDesignerProject project) {
         var json=project.json();nodes(json).asList().clear();branches(json).asList().clear();
+        json.getAsJsonObject("draft").remove("inherited_requirements");
+        if (project.supportsProjects()) json.getAsJsonObject("draft").add("projects", new JsonArray());
+        json.getAsJsonArray("supporting_resources").asList().removeIf(entry ->
+                DesignerMelee.generated(entry.getAsJsonObject(), project.namespace()));
         return propose(project,"Start empty tree",ResearchDesignerProject.fromJson(json),List.of("Remove every node and branch. Retain the captured catalog, domain settings and project identity. Undo restores the tree."));
     }
     public static Proposal insert(ResearchDesignerProject project, ResearchDesignerCapture capture, Collection<String> blueprintIds, Optional<String> branch) {

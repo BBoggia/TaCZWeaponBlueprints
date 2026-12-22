@@ -1,6 +1,6 @@
 # [TaCZ] Weapon Research & Blueprints
 
-See the [1.3.14 release notes](docs/releases/1.3.14.md) for changes to research categories, crafting access and custom Tech Trees.
+See the [1.4.0 release notes](docs/releases/1.4.0.md), [Grouped research guide](docs/grouped-research.md) and [project examples](examples/research-projects/README.md).
 
 This branch targets Minecraft 1.21.1 with NeoForge. Forge 1.20.1 has a separate build. See
 [NeoForge development](docs/neoforge-development.md) for the port's dependencies,
@@ -26,10 +26,14 @@ an optional server setting.
 - Permanent per-player recipe knowledge enforced by the server.
 - A Blueprint Journal for discoveries, learned recipes, recent unlocks,
   completion, active rules, and a reusable Getting Started guide.
-- A Research Bench Tech Tree with branch and weapon-type lanes, search, keyboard navigation, and an overview of the whole tree.
+- One Tech Tree for individual blueprints, projects and milestones. Press
+  **Ctrl+F** to find a weapon and **Enter** to see what unlocks it. Press
+  **F** for the whole tree and again to return.
 - Three Research Bench tiers for the Tech Tree and three dedicated crafting
   Workbench levels using TaCZ's native crafting screen.
-- Select a blueprint to inspect its requirements or jump to the next affordable blueprint.
+- Select a tile to inspect rewards and costs. Choose **Research full path**
+  to check the combined cost before confirming. In the Blueprint Journal, select a
+  blueprint and choose **View in Tech Tree** to browse without spending.
 - Automatic weapon placement based on strength, handling, range, and play
   style, including compatible weapons added by TaCZ content packs.
 - Authored-only Tech Trees for pack authors who want complete control over
@@ -54,7 +58,9 @@ enable the included ammo and attachment research without an additional datapack.
 
 Research Designer lets operators copy the installed server tree or start an empty
 tree with its weapons, then build branches, edit requirements, test simulated
-players and export a custom datapack. The catalog scrolls beside the canvas;
+players and export a custom datapack. **Save** keeps a local copy. Operators
+can review and apply the draft to the current world from **Project**.
+The catalog scrolls beside the canvas.
 Add next connects new weapons in one action. Open it from the title or pause menu,
 `/researchdesigner`, or an assigned Controls key. See the
 [workspace guide](docs/research-designer-workspace.md) for the workflow.
@@ -82,7 +88,7 @@ stock, research restrictions, and modpack examples.
 
 ## Requirements
 
-These requirements apply to NeoForge 1.3.14. The [release notes](docs/releases/1.3.14.md) also list the requirements for Forge 1.20.1.
+These requirements apply to NeoForge 1.4.0. The [release notes](docs/releases/1.4.0.md) also list the requirements for Forge 1.20.1.
 
 | Component | Version |
 | --- | --- |
@@ -98,7 +104,7 @@ JEI 19.x and EMI 1.1.x for Minecraft 1.21.1 NeoForge are optional client-side in
 Use the official NeoForge TaCZ build and remove the unofficial port; both use
 the same mod ID. The Forge TaCZ JAR is incompatible with this loader. Newer
 versions are accepted by the dependency requirement; API
-changes can still require a compatibility update. The packaged 1.3.14 client and dedicated server passed blueprint learning, crafting, and research checks with the official TaCZ 1.2.0-hotfix. See the [integration notes](docs/tacz-compatibility.md).
+changes can still require a compatibility update. The packaged 1.4.0 client and dedicated server passed blueprint learning, crafting, and research checks with the official TaCZ 1.2.0-hotfix. See the [integration notes](docs/tacz-compatibility.md).
 For a first NeoForge installation, start a new world;
 migration of Forge 1.20.1 worlds and player progress is not supported.
 

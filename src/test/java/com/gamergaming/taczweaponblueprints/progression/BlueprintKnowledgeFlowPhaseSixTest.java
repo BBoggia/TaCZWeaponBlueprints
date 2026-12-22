@@ -23,7 +23,7 @@ class BlueprintKnowledgeFlowPhaseSixTest {
         assertTrue(BlueprintAccessConfigSnapshot.EMPTY.progressionExemptKinds().isEmpty());
         assertTrue(BlueprintAccessConfigSnapshot.EMPTY.progressionExemptItemTypes().isEmpty());
         assertTrue(BlueprintAccessConfigSnapshot.EMPTY.startingBlueprints().isEmpty());
-        assertEquals("neoforge-5", NetworkHandler.PROTOCOL_VERSION);
+        assertEquals("neoforge-12", NetworkHandler.PROTOCOL_VERSION);
     }
 
     @Test

@@ -1,5 +1,9 @@
 # Research Bench interface validation
 
+This document records the earlier canvas and its development checks.
+For the current Research Bench use the [live Tech Tree checks](research-tree-manual-qa.md#live-tech-tree)
+and [sheet behavior](research-tree-scenes.md#live-tech-tree).
+
 Validate the Research Bench in a disposable world before releasing interface
 changes. Automated checks establish state and transaction contracts; native
 Minecraft checks establish readability, input ownership, and integration.

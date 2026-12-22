@@ -6,6 +6,25 @@ documentation.
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-21
+
+### Added
+
+- Operators can review and apply a Research Designer project to the current world, restore a previous version or return to installed datapacks. Unchanged drafts skip the update.
+- The Designer can rename, duplicate and delete local projects. It offers to resume a matching project from the same world or server.
+- Research Projects can teach several blueprints together. The optional Grouped profile starts with the CZ 75 and branches into sidearms, close quarters, shotguns, rifles, precision and support. Classic remains the default.
+- The Research Bench shows individual weapons, projects and milestones on one Tech Tree. Search for a weapon to find what unlocks it. Select a target to see the full path and its total cost. Choose **Research full path** and confirm to learn everything listed. Select a blueprint in the Blueprint Journal and choose **View in Tech Tree** to browse without spending.
+- Pack authors can build projects in the Research Designer, add mandatory milestones and choose whether a reward needs research or an independent blueprint. Printable research documents let players share eligible projects.
+- Datapacks can require research for selected TaCZ Workbench recipes, supported LesRaisins melee recipes and ordinary player crafting grid recipes. Other ways of obtaining an item can remain available.
+
+### Changed
+
+- **Edit Current Tree** copies existing research. **Create New Tree** starts empty with the same catalog. Separate tooltips explain each choice and show when operator access is required.
+- The Mods menu opens settings during multiplayer sessions, including when joining a server directly.
+- Place any Blueprint Analyzer by its left half, just like the Research Bench. Existing stations stay in place.
+- The Research Bench rejects a direct purchase of a blueprint you already know even if an earlier requirement is missing.
+- Updating keeps your active profile and learned blueprints. Back up your world and update clients and servers together.
+
 ## 1.3.14 - 2026-12-16
 
 ### Changed

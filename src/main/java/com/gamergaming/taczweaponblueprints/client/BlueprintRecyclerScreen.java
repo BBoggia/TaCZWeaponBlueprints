@@ -158,13 +158,16 @@ public final class BlueprintRecyclerScreen extends AbstractContainerScreen<Bluep
         menu.setWorkstationSlotsVisible(!detailsOpen);
         var p=menu.preview();var model=BlueprintRecyclerScreenModel.from(p,requests.pending());
         primaryAction=AnalyzerWorkbenchContent.selected(model,preferredAction);
-        primaryButton.visible=true;primaryButton.active=primaryAction.isPresent()&&model.controlsEnabled();
+        primaryButton.visible = p.inputKind() != BlueprintRecyclerPreview.InputKind.EMPTY;
+        primaryButton.active = primaryButton.visible && primaryAction.isPresent() && model.controlsEnabled();
+        if (!primaryButton.visible && getFocused() == primaryButton) setFocused(null);
         primaryButton.setMessage(primaryAction.map(this::actionLabel).orElse(w("unavailable")));
-        primaryButton.setTooltip(Tooltip.create(actionExplanation(p)));
+        Component extra = actionExplanation(p, false);
+        primaryButton.setTooltip(extra.getString().isEmpty() ? null : Tooltip.create(extra));
         modeButton.visible=!detailsOpen&&model.secondaryAction().isPresent();modeButton.active=modeButton.visible&&!requests.pending();
         var alternate=primaryAction.equals(model.primaryAction())?model.secondaryAction():model.primaryAction();
         modeButton.setMessage(alternate.map(a->w(a==Action.RECOVER_POINTS?"choose_recovery":a==Action.REVERSE_ENGINEER?"choose_analysis":a==Action.REDEEM_STACK?"choose_stack":"choose_one")).orElse(Component.empty()));
-        modeButton.setTooltip(alternate.map(a->Tooltip.create(w("switch_action",actionLabel(a)))).orElse(null));
+        modeButton.setTooltip(modeButton.visible ? Tooltip.create(w("switch_action", modeButton.getMessage())) : null);
         detailsButton.setMessage(w(detailsOpen?"back":"details"));
         detailsButton.active=p.inputKind()!=BlueprintRecyclerPreview.InputKind.EMPTY||detailsOpen;
         if(getFocused()==modeButton&&!modeButton.visible)setFocused(detailsButton);
@@ -301,33 +304,50 @@ public final class BlueprintRecyclerScreen extends AbstractContainerScreen<Bluep
         if(!model.controlsEnabled())return ClientResearchCurrency.text(model.statusKey());
         if(p.customizationWillBeLost())return tr("modified");
         if(p.presentation().weapon().filter(w->w.blueprintLearningDisabled()).isPresent()&&!AnalyzerWorkbenchContent.recovery(p,primaryAction))return tr("learning.disabled");
-        if(p.alreadyKnown()&&primaryAction.filter(a->a==Action.REVERSE_ENGINEER).isPresent())return w("known_copy");
+        if (p.alreadyKnown() && primaryAction.filter(a -> a == Action.REVERSE_ENGINEER).isPresent()) {
+            return w(AnalyzerWorkbenchContent.guaranteedBlueprint(p) ? "known_copy" : "known");
+        }
         return Component.empty();
     }
     private void renderCost(GuiGraphics g,BlueprintRecyclerPreview p) {
         if(p.inputKind()==BlueprintRecyclerPreview.InputKind.EMPTY||p.inputKind()==BlueprintRecyclerPreview.InputKind.INVALID)return;
         var cost=AnalyzerWorkbenchContent.cost(p,primaryAction);
         // The complete cost tooltip owns this strip, including shortened material summaries.
-        hoverTexts.add(new HoverText(12,109,120,21,actionExplanation(p)));
-        line(g,w(cost.currency()==0?"free":"cost",cost.currency()),12,111,120,cost.currency()>p.pointBalance()?UiTheme.RED:MUTED);
+        hoverTexts.add(new HoverText(12,109,120,21,actionExplanation(p, true)));
+        if (cost.currency() > 0) {
+            line(g, w("cost", cost.currency()), 12, 111, 120, cost.currency() > p.pointBalance() ? UiTheme.RED : MUTED);
+        }
         Component consumption=consumption(p,cost);
         if(!cost.materials().isEmpty())consumption=w("consumes_materials",cost.input());
-        line(g,consumption,12,121,120,MUTED);
+        line(g, consumption, 12, cost.currency() > 0 ? 121 : 116, 120, MUTED);
     }
     private Component consumption(BlueprintRecyclerPreview p,AnalyzerWorkbenchContent.Cost cost) {
         if(p.inputKind()==BlueprintRecyclerPreview.InputKind.BLUEPRINT_FRAGMENT)
             return w(cost.input()==0?"uses_saved":"deposit",cost.input());
         return w(primaryAction.filter(a->a==Action.REDEEM_STACK).isPresent()?"consumes_up_to":"consumes",cost.input());
     }
-    private Component actionExplanation(BlueprintRecyclerPreview p) {
-        var cost=AnalyzerWorkbenchContent.cost(p,primaryAction);
-        var result=consumption(p,cost).copy();
-        result.append("\n").append(w(cost.currency()==0?"free":"cost",cost.currency()));
-        if(cost.currency()>0)result.append("\n").append(w("balance",p.pointBalance()));
-        for(var material:cost.materials())result.append("\n").append(materialLine(material));
-        if(p.customizationWillBeLost())result.append("\n").append(tr("modified"));
-        if(primaryAction.filter(a->a==Action.RECOVER_POINTS).isPresent()&&!p.alreadyKnown())result.append("\n").append(w("confirm_warning"));
-        if(primaryAction.filter(a->a==Action.REDEEM_STACK).isPresent())result.append("\n").append(w("stack_stops"));
+    private Component actionExplanation(BlueprintRecyclerPreview p, boolean includeCost) {
+        if (p.inputKind() == BlueprintRecyclerPreview.InputKind.EMPTY
+                || p.inputKind() == BlueprintRecyclerPreview.InputKind.INVALID) return Component.empty();
+
+        var cost = AnalyzerWorkbenchContent.cost(p, primaryAction);
+        List<Component> lines = new ArrayList<>();
+        if (includeCost) {
+            lines.add(consumption(p, cost));
+            if (cost.currency() > 0) lines.add(w("cost", cost.currency()));
+        }
+        if (cost.currency() > 0) lines.add(w("balance", p.pointBalance()));
+        for (var material : cost.materials()) lines.add(materialLine(material));
+        if (p.customizationWillBeLost()) lines.add(tr("modified"));
+        if (primaryAction.filter(a -> a == Action.RECOVER_POINTS).isPresent() && !p.alreadyKnown())
+            lines.add(w("confirm_warning"));
+        if (primaryAction.filter(a -> a == Action.REDEEM_STACK).isPresent()) lines.add(w("stack_stops"));
+
+        var result = Component.empty();
+        for (int i = 0; i < lines.size(); i++) {
+            if (i > 0) result.append("\n");
+            result.append(lines.get(i));
+        }
         return result;
     }
     private Component clipped(Component component, int width) {
@@ -523,7 +543,7 @@ public final class BlueprintRecyclerScreen extends AbstractContainerScreen<Bluep
         var overview=AnalyzerWorkbenchContent.overview(p,primaryAction);
         var result=title.copy().append("\n").append(inputName(p)).append("\n").append(overview.heading()).append("\n").append(overview.subtitle());
         for(var row:overview.rows())result.append("\n").append(row.label()).append(" ").append(row.value());
-        result.append("\n").append(notice(p,model)).append("\n").append(actionExplanation(p));
+        result.append("\n").append(notice(p,model)).append("\n").append(actionExplanation(p, true));
         if(detailsOpen)for(var line:explanation(p))result.append("\n").append(line);
         return result;
     }

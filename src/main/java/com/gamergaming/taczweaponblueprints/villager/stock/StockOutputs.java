@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.villager.stock;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import com.gamergaming.taczweaponblueprints.compat.magazines.*;
 import com.gamergaming.taczweaponblueprints.item.BlueprintFragmentItem;
 import com.gamergaming.taczweaponblueprints.progression.analyzer.AnalysisRewardClass;
@@ -11,6 +13,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 public final class StockOutputs {
     private StockOutputs(){}
     public static ItemStack create(StockPlan.Entry entry){
+        if (switch (entry.kind()) {
+            case BLUEPRINT, ANALYSIS_FRAGMENTS -> !ProjectAccess.independent(entry.target());
+            default -> false;
+        }) return ItemStack.EMPTY;
         ItemStack output=switch(entry.kind()){
             case CURRENCY,RESEARCH_DATA -> BuiltInRegistries.ITEM.containsKey(entry.target())?new ItemStack(BuiltInRegistries.ITEM.get(entry.target())):ItemStack.EMPTY;
             case ANALYSIS_FRAGMENTS -> BlueprintFragmentItem.createAnalysis(entry.target(),AnalysisRewardClass.PROTECTED_PREREQUISITES);

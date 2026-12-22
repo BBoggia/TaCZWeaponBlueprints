@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/service_pistols",
+  "kind": "project",
+  "display": {
+    "name": "Service Pistols",
+    "icon": "minecraft:leather",
+    "description": "Study two full-size service pistols and learn both blueprints together."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:sidearms",
+    "rank": 1
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:m9a4"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:p320"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/field_basics"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 8,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 4
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 2
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

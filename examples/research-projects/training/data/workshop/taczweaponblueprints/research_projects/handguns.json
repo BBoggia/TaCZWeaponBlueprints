@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "workshop:handguns",
+  "kind": "project",
+  "display": {
+    "name": "Handgun Training",
+    "icon": "minecraft:book"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "workshop:training",
+    "rank": 0
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:glock_17"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:m1911"
+    }
+  ],
+  "cost": {
+    "points": 8,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 4
+      }
+    ]
+  }
+}

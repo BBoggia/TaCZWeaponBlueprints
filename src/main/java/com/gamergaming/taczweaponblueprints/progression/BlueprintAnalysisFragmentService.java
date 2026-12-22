@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.progression;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import java.util.Optional;
 import java.util.List;
 import com.gamergaming.taczweaponblueprints.capabilities.IPlayerRecipeData;
@@ -26,7 +28,7 @@ public final class BlueprintAnalysisFragmentService {
         var config = ModConfigs.BLUEPRINT.progressionSnapshot();
         var shared = AnalysisReconstructionResolver.resolve(context, config.activeProfileId(), identity.target(), tier).policy();
         boolean enabled = config.blueprintsEnabled() && shared.enabled()
-                && !ModConfigs.BLUEPRINT.isItemBlacklisted(identity.target().toString())
+                && !ProjectAccess.blocked(identity.target().toString())
                 && !BlueprintProgressionAccess.isProgressionExempt(identity.target());
         return new AnalysisFragmentReconstructionService.Policy(identity.target(), enabled, shared.threshold(),
                 shared.retainedCap(), shared.recyclable(), shared.learning(), shared.revision());

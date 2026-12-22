@@ -16,6 +16,12 @@ final class BlueprintResearchIngredientValidator {
         if (snapshot == null || itemExists == null) {
             throw new IllegalArgumentException("snapshot and item registry predicate cannot be null");
         }
+        snapshot.definitions().projects().forEach((id, project) -> {
+            if (!itemExists.test(project.display().icon())) {
+                throw new IllegalArgumentException("Research project " + id + " references missing icon " + project.display().icon());
+            }
+            project.cost().ifPresent(cost -> validateCost("research project " + id, cost, itemExists));
+        });
         snapshot.researchData().policies().forEach((id, policy) -> {
             policy.input().item().ifPresent(item -> {
                 if (!itemExists.test(item)) throw new IllegalArgumentException("Research Data " + id + " references missing input " + item);
@@ -72,6 +78,8 @@ final class BlueprintResearchIngredientValidator {
             collectUnresolvedTags(policy.cost(), tagExists, unresolved);
             policy.input().tag().filter(id -> !tagExists.test(id)).ifPresent(unresolved::add);
         });
+        snapshot.definitions().projects().values().forEach(project -> project.cost().ifPresent(cost ->
+                collectUnresolvedTags(cost, tagExists, unresolved)));
         return Set.copyOf(unresolved);
     }
 

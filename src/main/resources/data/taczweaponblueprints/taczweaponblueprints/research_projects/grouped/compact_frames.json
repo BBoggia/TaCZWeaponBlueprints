@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/compact_frames",
+  "kind": "individual",
+  "display": {
+    "name": "Compact Frames",
+    "icon": "minecraft:tripwire_hook",
+    "description": "Learn the Uzi before moving on to more complex compact weapons."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:close_quarters",
+    "rank": 1
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:uzi"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/field_basics"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 4,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 2
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 1
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

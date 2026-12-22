@@ -16,6 +16,23 @@ class TechTreeViewPreferenceTest {
     void aFreshInstallOpensTheNewTreeGroupedByBranch() {
         ResearchTreeClientConfig config = new ResearchTreeClientConfig();
         assertEquals(TechTreeLaneMode.BRANCHES, config.techTreeLanes.get());
+        assertFalse(config.scrollToPan.get());
+        assertFalse(config.reduceMotion.get());
+    }
+
+    @Test
+    void navigationPreferencesAreIndependentAndSurviveAnUpgrade() {
+        var old = me.fzzyhmstrs.fzzy_config.api.ConfigApi.deserializeConfig(new ResearchTreeClientConfig(), """
+                version = 3
+                reduceMotion = true
+                """).get();
+        assertFalse(old.scrollToPan.get());
+        assertTrue(old.reduceMotion.get());
+        old.scrollToPan.validateAndSet(true);
+        var saved = me.fzzyhmstrs.fzzy_config.api.ConfigApi.serializeConfig(old).get();
+        var current = me.fzzyhmstrs.fzzy_config.api.ConfigApi.deserializeConfig(new ResearchTreeClientConfig(), saved).get();
+        assertTrue(current.scrollToPan.get());
+        assertTrue(current.reduceMotion.get());
     }
 
     @Test
@@ -32,8 +49,8 @@ class TechTreeViewPreferenceTest {
     }
 
     @Test
-    void theKeyToTheTreeOpensByItselfOnlyOnce(@TempDir Path config) {
-        assertTrue(new ResearchTreeGuidancePreference(config).claimTechTreeLegend(), "first visit shows the key");
+    void navigationHintIsOfferedOnlyOnTheFirstVisit(@TempDir Path config) {
+        assertTrue(new ResearchTreeGuidancePreference(config).claimTechTreeLegend(), "first visit shows the hint");
         assertFalse(new ResearchTreeGuidancePreference(config).claimTechTreeLegend(), "later visits don't");
     }
 }

@@ -13,6 +13,7 @@ import com.gamergaming.taczweaponblueprints.progression.ResearchPointPresentatio
 import com.gamergaming.taczweaponblueprints.progression.ResearchPointPresentationService.HelpSnapshot;
 import com.gamergaming.taczweaponblueprints.resource.award.ResearchPointAwardTrigger;
 import com.gamergaming.taczweaponblueprints.resource.research.JournalVisibility;
+import com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -20,7 +21,7 @@ class BlueprintOnboardingPlanTest {
     @Test
     void disabledResearchDoesNotSuggestPlacingABenchOrBuyingResearch() {
         var plan = BlueprintOnboardingPlan.researchDisabled();
-        assertEquals(List.of("journal", "research_off"),
+        assertEquals(List.of("research_off"),
                 plan.steps().stream().map(BlueprintOnboardingPlan.Step::key).toList());
         assertEquals(List.of(), plan.earningHelp());
     }
@@ -32,15 +33,15 @@ class BlueprintOnboardingPlanTest {
                 BlueprintJournalSnapshot.EMPTY,
                 new HelpSnapshot(1L, List.of(first, help("second"), help("third"), help("fourth"))));
 
-        assertEquals(BlueprintOnboardingPlan.State.COMPLETE, plan.steps().get(0).state());
-        assertEquals(BlueprintOnboardingPlan.State.CURRENT, plan.steps().get(1).state());
-        assertEquals(BlueprintOnboardingPlan.State.LATER, plan.steps().get(2).state());
+        assertEquals("points", plan.steps().get(0).key());
+        assertEquals(BlueprintOnboardingPlan.State.CURRENT, plan.steps().get(0).state());
+        assertEquals(BlueprintOnboardingPlan.State.LATER, plan.steps().get(1).state());
         assertEquals(3, plan.earningHelp().size());
         assertEquals(first, plan.earningHelp().get(0));
     }
 
     @Test
-    void learnedKnowledgeCompletesTheCorePathWithoutChangingOptionalAnalyzer() {
+    void learningFromAnotherSourceDoesNotProveFundingOrBenchUse() {
         BlueprintJournalEntry learned = new BlueprintJournalEntry(
                 0,
                 JournalVisibility.FULL,
@@ -54,10 +55,37 @@ class BlueprintOnboardingPlanTest {
                 List.of(learned), List.of(), 0, 100, 1, 1, 0);
         BlueprintOnboardingPlan plan = BlueprintOnboardingPlan.from(journal, HelpSnapshot.EMPTY);
 
-        assertEquals(BlueprintOnboardingPlan.State.COMPLETE, plan.steps().get(1).state());
-        assertEquals(BlueprintOnboardingPlan.State.COMPLETE, plan.steps().get(2).state());
-        assertEquals(BlueprintOnboardingPlan.State.COMPLETE, plan.steps().get(3).state());
-        assertEquals(BlueprintOnboardingPlan.State.OPTIONAL, plan.steps().get(4).state());
+        assertEquals(BlueprintOnboardingPlan.from(BlueprintJournalSnapshot.EMPTY, HelpSnapshot.EMPTY), plan);
+    }
+
+    @Test
+    void currencyMakesBenchResearchTheSingleCurrentAction() {
+        var journal = new BlueprintJournalSnapshot(List.of(), List.of(), 5, 100, 0, 0, 0);
+        var plan = BlueprintOnboardingPlan.from(journal, HelpSnapshot.EMPTY);
+        assertEquals(BlueprintOnboardingPlan.State.COMPLETE, plan.steps().get(0).state());
+        assertEquals(List.of("bench"), plan.steps().stream()
+                .filter(step -> step.state() == BlueprintOnboardingPlan.State.CURRENT)
+                .map(BlueprintOnboardingPlan.Step::key).toList());
+    }
+
+    @Test
+    void portableItemsOnlyGuideOmitsCurrencyBenchAndDisabledActivities() {
+        var plan = BlueprintOnboardingPlan.build(BlueprintJournalSnapshot.EMPTY,
+                new HelpSnapshot(1L, List.of(help("first"))),
+                new BlueprintOnboardingPlan.Options(false, true, Behavior.DISABLED, false, false));
+        assertEquals(List.of("portable", "weapons", "explore"),
+                plan.steps().stream().map(BlueprintOnboardingPlan.Step::key).toList());
+        assertEquals(BlueprintOnboardingPlan.State.CURRENT, plan.steps().get(0).state());
+        assertEquals(List.of(), plan.earningHelp());
+    }
+
+    @Test
+    void optionalActivitiesRespectTradesAndAllowDatapackLoot() {
+        var plan = BlueprintOnboardingPlan.build(BlueprintJournalSnapshot.EMPTY, HelpSnapshot.EMPTY,
+                new BlueprintOnboardingPlan.Options(true, false, Behavior.ANALYSIS, true, false));
+        assertEquals(List.of("analyzer_analysis", "gunsmith", "explore"),
+                plan.steps().stream().filter(s -> s.state() == BlueprintOnboardingPlan.State.OPTIONAL)
+                        .map(BlueprintOnboardingPlan.Step::key).toList());
     }
 
     private static HelpEntry help(String name) {

@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.progression;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectKnowledge;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -78,6 +80,8 @@ public final class PlayerProgressionAdminService {
             }
         };
         if (reset) {
+            if ((state == ResetState.LEARNED || state == ResetState.ALL) && !data.projects().equals(ProjectKnowledge.EMPTY))
+                data.replaceProjects(ProjectKnowledge.EMPTY);
             data.clearRecentUnlockHistory();
         }
         return reset;

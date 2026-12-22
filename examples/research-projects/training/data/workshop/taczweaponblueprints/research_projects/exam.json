@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "workshop:exam",
+  "kind": "milestone",
+  "display": {
+    "name": "Workshop Exam",
+    "icon": "minecraft:book"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "workshop:training",
+    "rank": 1
+  },
+  "grants": [],
+  "cost": {
+    "points": 8,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 4
+      }
+    ]
+  },
+  "completion": "manual",
+  "mandatory": true,
+  "shares": "fixed",
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "workshop:handguns"
+      }
+    ]
+  ]
+}

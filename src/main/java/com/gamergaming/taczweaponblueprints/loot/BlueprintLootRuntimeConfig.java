@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.loot;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import java.util.HashSet;
 import java.util.Set;
 
@@ -29,6 +31,6 @@ public final class BlueprintLootRuntimeConfig {
                 balance.lootChance(),
                 balance.minimumLootRolls(),
                 balance.maximumLootRolls(),
-                blueprintId -> stableExcluded.contains(blueprintId.toString()));
+                blueprintId -> stableExcluded.contains(blueprintId.toString()) || !ProjectAccess.independent(blueprintId));
     }
 }

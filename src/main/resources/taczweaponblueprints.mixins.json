@@ -4,6 +4,9 @@
   "compatibilityLevel": "JAVA_21",
   "package": "com.gamergaming.taczweaponblueprints.mixin",
   "mixins": [
+    "GridClickMixin",
+    "InventoryMenuGridMixin",
+    "CraftingMenuGridMixin",
     "VillagerStockMixin",
     "AbstractVillagerStockMixin",
     "MerchantOffersStockMixin",

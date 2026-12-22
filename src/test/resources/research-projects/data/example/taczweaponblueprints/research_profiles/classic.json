@@ -1,0 +1,29 @@
+{
+  "format": 5,
+  "journal_enabled": true,
+  "visibility": "full",
+  "research_enabled": true,
+  "tree_enabled": true,
+  "recycling_enabled": true,
+  "allow_unlearned_recycling": false,
+  "recycling_value": 1,
+  "research_cost": {
+    "points": 8
+  },
+  "requires_discovery": false,
+  "creative_bypasses_cost": false,
+  "domain_policies": {
+    "weapons": {
+      "tree_enabled": true,
+      "research_enabled": true
+    },
+    "attachments": {
+      "tree_enabled": true,
+      "research_enabled": true
+    },
+    "ammo": {
+      "tree_enabled": true,
+      "research_enabled": true
+    }
+  }
+}

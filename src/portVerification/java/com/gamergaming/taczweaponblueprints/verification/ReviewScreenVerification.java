@@ -45,6 +45,14 @@ public final class ReviewScreenVerification {
             if(mc.screen!=active)throw new IllegalStateException("Unexpected screen during "+NAMES[phase]);
             if(++ticks<40)return;
             if(frames<1)throw new IllegalStateException("No rendered frames for "+NAMES[phase]);
+            if(phase==1){
+                for(var label:List.of("Edit Current Tree","Create New Tree")){
+                    if(active.children().stream().noneMatch(widget -> widget instanceof net.minecraft.client.gui.components.Button button
+                            && button.getMessage().getString().equals(label) && !button.active && button.getTooltip()!=null))
+                        throw new IllegalStateException("Missing offline Designer action or tooltip: "+label);
+                }
+                checks.add("Designer offers separate edit and create actions with offline guidance");
+            }
             if(phase==2)verifyLibraryScrolling();
             if(phase==5){
                 var editorField=ResearchDesignerWorkspaceScreen.class.getDeclaredField("editor");editorField.setAccessible(true);
@@ -56,7 +64,12 @@ public final class ReviewScreenVerification {
                 var lines=editor.getClass().getDeclaredField("lines");lines.setAccessible(true);
                 var detail = (Screen)editor;
                 if (!exported) {
-                    if(!((List<?>)lines.get(editor)).contains("Minecraft 1.21.1 • datapack format 48"))
+                    detail.children().stream().filter(net.minecraft.client.gui.components.Button.class::isInstance)
+                            .map(net.minecraft.client.gui.components.Button.class::cast)
+                            .filter(w -> w.active && w.getMessage().getString().equals("+ Compatibility details"))
+                            .findFirst().orElseThrow().onPress();
+                    if(detail.children().stream().noneMatch(widget -> widget instanceof net.minecraft.client.gui.components.AbstractWidget row
+                            && row.getMessage().getString().equals("Minecraft 1.21.1 · Datapack format 48")))
                         throw new IllegalStateException("Export screen shows incorrect target version");
                     checks.add("export screen prepares captured server project and displays 1.21.1 format 48");
                     detail.children().stream().filter(net.minecraft.client.gui.components.EditBox.class::isInstance)

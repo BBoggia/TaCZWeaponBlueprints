@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "profile": "example:classic",
+  "id": "example:workshop",
+  "kind": "milestone",
+  "display": {
+    "name": "Workshop",
+    "icon": "minecraft:paper"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "example:basics",
+    "rank": 0
+  },
+  "grants": [],
+  "requirements": [],
+  "cost": {
+    "points": 4
+  },
+  "shares": "fixed",
+  "mandatory": true,
+  "completion": "manual"
+}

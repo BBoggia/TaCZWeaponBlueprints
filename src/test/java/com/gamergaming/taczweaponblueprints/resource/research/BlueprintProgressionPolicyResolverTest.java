@@ -68,7 +68,10 @@ class BlueprintProgressionPolicyResolverTest {
 
         assertTrue(refresh.test(PROFILE, "test:unrelated"));
         assertTrue(manager.rebuild(gates, 1, catalog, 1, automatic, evidence, associations, config));
-        assertFalse(refresh.test(PROFILE, "test:unrelated"));
+        // Exploration can trigger thousands of unrelated advancements between useful updates.
+        for (int i = 0; i < 10_000; i++) {
+            assertFalse(refresh.test(PROFILE, "test:unrelated_" + i));
+        }
         assertTrue(refresh.test(PROFILE, "test:first"));
         assertTrue(refresh.test(PROFILE, "test:alternative"));
         assertTrue(refresh.test(PROFILE, "test:craft"));
@@ -491,7 +494,7 @@ class BlueprintProgressionPolicyResolverTest {
                 config);
     }
 
-    private static BlueprintAmmoAssociationManager.Publication associationPublication(
+    static BlueprintAmmoAssociationManager.Publication associationPublication(
             Map<ResourceLocation, BlueprintData> catalog,
             long catalogRevision) {
         Set<ResourceLocation> guns = catalog.entrySet().stream()

@@ -65,6 +65,11 @@ public final class ResearchDesignerCapture {
             stripRevisions(result.getAsJsonObject("settings").getAsJsonObject("effective"));
         return result;
     }
+    static JsonObject comparableSettings(JsonObject settings) {
+        var copy=settings.deepCopy();
+        if(copy.has("effective"))stripRevisions(copy.get("effective"));
+        return copy;
+    }
     private static void stripRevisions(JsonElement value) {
         if(value.isJsonObject()) {value.getAsJsonObject().remove("revision");value.getAsJsonObject().entrySet().forEach(e -> stripRevisions(e.getValue()));}
         else if(value.isJsonArray()) value.getAsJsonArray().forEach(ResearchDesignerCapture::stripRevisions);

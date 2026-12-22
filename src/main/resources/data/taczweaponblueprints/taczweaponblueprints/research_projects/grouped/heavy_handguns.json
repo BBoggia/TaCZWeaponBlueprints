@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/heavy_handguns",
+  "kind": "project",
+  "display": {
+    "name": "Heavy Handguns",
+    "icon": "minecraft:gold_ingot",
+    "description": "Finish the sidearm branch with a heavy pistol and a large revolver."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:sidearms",
+    "rank": 3
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:deagle"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:taurus500"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/specialist_sidearms"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 16,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 8
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 6
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

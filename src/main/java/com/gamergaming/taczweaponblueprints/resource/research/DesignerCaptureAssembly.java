@@ -41,6 +41,19 @@ public final class DesignerCaptureAssembly {
         var context = new JsonObject(); var definitions = new JsonObject();
         add(definitions, "research_profiles", Map.of(c.profile(), profile), BlueprintResearchProfile.CODEC, provenance);
         add(definitions, "research_tech_trees", Map.of(treeId, tree), ResearchTechTreeDefinition.CODEC, provenance);
+        Predicate<ResourceLocation> exempt = id -> BlueprintProgressionAccess.isProgressionExempt(access, id, catalog.get(id));
+        var projects = select(com.gamergaming.taczweaponblueprints.research.catalog.GroupedProfile.supported(
+                snapshot.definitions(), catalog, blocked, exempt, false), node -> node.identity().profile().equals(c.profile()));
+        if (!projects.isEmpty()) {
+            add(definitions, "research_projects", projects, ResearchDefinitionCodecs.PROJECT, provenance);
+            var permissions = new HashSet<ResourceLocation>();
+            projects.values().forEach(node -> {
+                node.grants().forEach(g -> { if (g.key().type().name().equals("PERMISSION")) permissions.add(g.key().id()); });
+                node.requirements().forEach(group -> group.forEach(r -> { if (r.type().name().equals("PERMISSION")) permissions.add(r.id()); }));
+            });
+            if (!permissions.isEmpty()) add(definitions, "research_unlocks",
+                    selectIds(snapshot.definitions().unlocks(), permissions::contains), ResearchDefinitionCodecs.UNLOCK, provenance);
+        }
         add(definitions, "research_rules", select(snapshot.rules(), rule -> rule.profile().equals(c.profile())), BlueprintResearchRule.CODEC, provenance);
         add(definitions, "research_tree_groups", select(snapshot.groups(), group -> group.profile().equals(c.profile())), ResearchTreeGroupDefinition.CODEC, provenance);
         add(definitions, "research_tech_tree_entries", select(snapshot.techTreeEntryBundles(), bundle -> bundle.tree().equals(treeId)), ResearchTechTreeEntryBundle.CODEC, provenance);
@@ -54,7 +67,6 @@ public final class DesignerCaptureAssembly {
         context.add("definitions", definitions); context.add("settings", settings); context.add("registry_facts", registryFacts);
         context.add("dependencies", dependencies);
         var records = new JsonObject(); var nodes = new JsonObject(); var notes = new JsonArray();
-        Predicate<ResourceLocation> exempt = id -> BlueprintProgressionAccess.isProgressionExempt(access, id, catalog.get(id));
         var replacements = BlueprintResearchPolicyResolver.entryPointReplacements(snapshot, catalog, c.profile(), blocked, exempt);
         var candidates = c.candidates().get(treeId);
         var plan = c.plans().get(c.profile());

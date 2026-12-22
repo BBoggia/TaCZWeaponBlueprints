@@ -41,7 +41,7 @@ public final class ClientConnectionEvents {
         var stack=event.getItemStack();
         if (com.gamergaming.taczweaponblueprints.item.PhysicalWeaponProvenance.from(stack)
                 .filter(p -> p.origin() == com.gamergaming.taczweaponblueprints.item.PhysicalWeaponProvenance.Origin.TRADED).isPresent())
-            event.getToolTip().add(net.minecraft.network.chat.Component.translatable("tooltip.taczweaponblueprints.traded_weapon").withStyle(net.minecraft.ChatFormatting.GRAY));
+            event.getToolTip().add(ClientResearchCurrency.text("tooltip.taczweaponblueprints.traded_weapon").withStyle(net.minecraft.ChatFormatting.GRAY));
         if (com.gamergaming.taczweaponblueprints.item.BlueprintItem.getProvenance(stack)
                 .filter(p -> p.source() == com.gamergaming.taczweaponblueprints.item.BlueprintProvenance.Source.TRADED).isPresent())
             event.getToolTip().add(net.minecraft.network.chat.Component.translatable("tooltip.taczweaponblueprints.traded_blueprint").withStyle(net.minecraft.ChatFormatting.GRAY));
@@ -86,10 +86,12 @@ public final class ClientConnectionEvents {
                         || !publication.graph().nodes().isEmpty());
         if (minecraft.player != null
                 && hasPublishedResearch
+                && !BlueprintJournalKeyMappings.OPEN_JOURNAL.isUnbound()
                 && ONBOARDING_PREFERENCE.claimOnboardingHint()) {
             minecraft.player.displayClientMessage(
                     net.minecraft.network.chat.Component.translatable(
-                            "message.taczweaponblueprints.onboarding.journal_hint",
+                            portableResearch() ? "message.taczweaponblueprints.onboarding.tree_hint"
+                                    : "message.taczweaponblueprints.onboarding.journal_hint",
                             BlueprintJournalKeyMappings.OPEN_JOURNAL.getTranslatedKeyMessage()),
                     false);
         }
@@ -101,13 +103,18 @@ public final class ClientConnectionEvents {
             return;
         }
         if (minecraft.player != null && minecraft.level != null && minecraft.screen == null) {
-            if (com.gamergaming.taczweaponblueprints.init.ModConfigs.BLUEPRINT.stationSetup().research()
-                    == com.gamergaming.taczweaponblueprints.progression.StationSetup.ResearchAccess.PORTABLE
-                    && com.gamergaming.taczweaponblueprints.init.ModConfigs.BLUEPRINT.progressionSnapshot().researchEnabled()
-                    && com.gamergaming.taczweaponblueprints.init.ModConfigs.BLUEPRINT.progressionSnapshot().blueprintsEnabled()) {
+            if (portableResearch()) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                         new com.gamergaming.taczweaponblueprints.network.OpenPortableResearchPacket());
             } else minecraft.setScreen(new BlueprintJournalScreen());
         }
+    }
+
+    static boolean portableResearch() {
+        var config = com.gamergaming.taczweaponblueprints.init.ModConfigs.BLUEPRINT;
+        var rules = config.progressionSnapshot();
+        return config.stationSetup().research()
+                == com.gamergaming.taczweaponblueprints.progression.StationSetup.ResearchAccess.PORTABLE
+                && rules.researchEnabled() && rules.blueprintsEnabled();
     }
 }

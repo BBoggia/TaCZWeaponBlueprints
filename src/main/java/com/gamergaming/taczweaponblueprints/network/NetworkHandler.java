@@ -24,7 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public class NetworkHandler {
-    public static final String PROTOCOL_VERSION = "neoforge-5";
+    public static final String PROTOCOL_VERSION = "neoforge-12";
     // A random per-server seed prevents a partial chunk set from an earlier
     // connection being mistaken for a new sync after reconnecting.
     private static final AtomicLong SYNC_SEQUENCE =
@@ -54,6 +54,8 @@ public class NetworkHandler {
         registrar.playToClient(SyncBlueprintRecyclerPreviewPacket.TYPE, SyncBlueprintRecyclerPreviewPacket.STREAM_CODEC, SyncBlueprintRecyclerPreviewPacket::handle);
         registrar.playToClient(BlueprintRecyclerActionResultPacket.TYPE, BlueprintRecyclerActionResultPacket.STREAM_CODEC, BlueprintRecyclerActionResultPacket::handle);
         registrar.playToClient(SyncBalancePresetPacket.TYPE, SyncBalancePresetPacket.STREAM_CODEC, SyncBalancePresetPacket::handle);
+        registrar.playToServer(ProjectQuery.TYPE, ProjectQuery.STREAM_CODEC, ProjectQuery::handle);
+        registrar.playToClient(ProjectPage.TYPE, ProjectPage.STREAM_CODEC, ProjectPage::handle);
         registrar.playToServer(ResearchGuidanceRequestPacket.TYPE, ResearchGuidanceRequestPacket.STREAM_CODEC, ResearchGuidanceRequestPacket::handle);
         registrar.playToClient(ResearchGuidanceResultPacket.TYPE, ResearchGuidanceResultPacket.STREAM_CODEC, ResearchGuidanceResultPacket::handle);
         registrar.playToServer(ResearchAffordabilityRequestPacket.TYPE, ResearchAffordabilityRequestPacket.STREAM_CODEC, ResearchAffordabilityRequestPacket::handle);
@@ -66,7 +68,9 @@ public class NetworkHandler {
         registrar.playToServer(ResearchRouteReviewRequestPacket.TYPE, ResearchRouteReviewRequestPacket.STREAM_CODEC, ResearchRouteReviewRequestPacket::handle);
         registrar.playToClient(ResearchRouteReviewResultPacket.TYPE, ResearchRouteReviewResultPacket.STREAM_CODEC, ResearchRouteReviewResultPacket::handle);
         registrar.playToServer(DesignerCaptureRequestPacket.TYPE, DesignerCaptureRequestPacket.STREAM_CODEC, DesignerCaptureRequestPacket::handle);
+        registrar.playToServer(DesignerApplyRequestPacket.TYPE, DesignerApplyRequestPacket.STREAM_CODEC, DesignerApplyRequestPacket::handle);
         registrar.playToClient(DesignerCaptureReplyPacket.TYPE, DesignerCaptureReplyPacket.STREAM_CODEC, DesignerCaptureReplyPacket::handle);
+        registrar.playToClient(DesignerApplyReplyPacket.TYPE, DesignerApplyReplyPacket.STREAM_CODEC, DesignerApplyReplyPacket::handle);
         registrar.playToServer(ResearchMaterialPageRequestPacket.TYPE, ResearchMaterialPageRequestPacket.STREAM_CODEC, ResearchMaterialPageRequestPacket::handle);
         registrar.playToClient(SyncVillagerTradeStatusPacket.TYPE, SyncVillagerTradeStatusPacket.STREAM_CODEC, SyncVillagerTradeStatusPacket::handle);
     }
@@ -260,8 +264,14 @@ public class NetworkHandler {
         }
     }
 
+    public static void closeResearchMap(ServerPlayer player,
+            com.gamergaming.taczweaponblueprints.menu.ResearchBenchMenu menu) {
+        ProjectExchange.close(player,menu);
+    }
+
     public static void clearPlayerSyncState(ServerPlayer player) {
         if (player != null) {
+            ProjectExchange.disconnect(player);
             LAST_SENT_RESEARCH_TREES.remove(player.getUUID());
             LAST_SENT_RESEARCH_GENERATIONS.remove(player.getUUID());
         }
@@ -275,6 +285,7 @@ public class NetworkHandler {
 
     /** Clears publication state that belongs to the server instance being stopped. */
     public static void clearServerSyncState() {
+        ProjectExchange.stop();
         LAST_SENT_RESEARCH_TREES.clear();
         LAST_SENT_RESEARCH_GENERATIONS.clear();
         com.gamergaming.taczweaponblueprints.menu.ResearchPlanningAdmission.clear();
@@ -339,6 +350,9 @@ public class NetworkHandler {
                 : playerPublication.tree();
         boolean sendTree = !reuseKnownTree && (forceTree || !tree.equals(previousTree));
         long generation = SYNC_SEQUENCE.incrementAndGet();
+        // Give the client the new disclosure scope before the journal/tree chunks arrive.
+        // Only an unchanged scope permits keeping the previous map on screen meanwhile.
+        ProjectExchange.announce(player,generation,snapshot,tree);
         SyncBlueprintJournalPacket.split(snapshot, generation, !sendTree)
                 .forEach(packet -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, packet));
         if (sendTree) {

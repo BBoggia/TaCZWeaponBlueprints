@@ -45,7 +45,14 @@ public final class ResearchDesignerExport {
         var review=new JsonObject();review.addProperty("format",1);review.addProperty("project_digest",project.digest());review.addProperty("datapack_sha256",DesignerJson.digest(datapack));review.addProperty("active_profile",candidate.profile().toString());review.addProperty("minecraft",MINECRAFT_VERSION);review.addProperty("pack_format",PACK_FORMAT);
         review.add("dependencies",project.json().get("dependencies"));review.add("required_settings",project.json().get("settings_assumptions"));review.add("source_assumptions",project.json().get("origin"));
         capture.ifPresent(c->{review.add("captured_settings",c.json().getAsJsonObject("settings").get("effective"));review.add("captured_dependencies",c.json().get("dependencies"));});
-        var notices=new JsonArray();notices.add("Export verified; server activation has not been attempted.");notices.add("Match captured server settings and content. Changed presets or dependencies can change behavior.");notices.add("External progression gates, inventory delivery and survival supply remain unassessed.");notices.add("Project and capture contain full authored information, including hidden blueprints. Share deliberately.");
+        var notices=new JsonArray();
+        if (!project.draft().projects().isEmpty()) {
+            review.addProperty("research_node_count", project.draft().projects().size());
+            review.addProperty("editor_format", ResearchDesignerProject.FORMAT);
+            notices.add("Check research visibility and the active profile after installing. Enabling the pack alone does not select its profile.");
+            notices.add("Test crafting permissions, external gates and physical document delivery on a matching server.");
+        }
+        notices.add("Export verified; server activation has not been attempted.");notices.add("Match captured server settings and content. Changed presets or dependencies can change behavior.");notices.add("External progression gates, inventory delivery and survival supply remain unassessed.");notices.add("Project and capture contain full authored information, including hidden blueprints. Share deliberately.");
         notices.add("TaCZ gun packs and artwork are dependencies and are not bundled. Custom translations/art require a separate resource pack.");
         result.diagnostics().forEach(d->notices.add(d.cause()));review.add("compatibility_notices",notices);review.addProperty("external_resource_fingerprint",DesignerFingerprint.of(external));
         var guide = new DesignerActivationGuide(candidate.profile().toString(),project.draft().tree().id());

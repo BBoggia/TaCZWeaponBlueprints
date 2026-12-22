@@ -1,7 +1,9 @@
 package com.gamergaming.taczweaponblueprints.client;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior;
 import com.gamergaming.taczweaponblueprints.journal.BlueprintJournalSnapshot;
 import com.gamergaming.taczweaponblueprints.progression.ResearchPointPresentationService.HelpEntry;
 import com.gamergaming.taczweaponblueprints.progression.ResearchPointPresentationService.HelpSnapshot;
@@ -17,42 +19,44 @@ public record BlueprintOnboardingPlan(List<Step> steps, List<HelpEntry> earningH
                 : List.copyOf(earningHelp.stream().limit(MAX_EARNING_HINTS).toList());
     }
 
-    public static BlueprintOnboardingPlan from(
-            BlueprintJournalSnapshot journal,
-            HelpSnapshot help) {
-        return from(journal,help,com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior.LEGACY_CURRENCY);
-    }
-    public static BlueprintOnboardingPlan from(BlueprintJournalSnapshot journal, HelpSnapshot help,
-            com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior mode) {
-        BlueprintJournalSnapshot stableJournal = journal == null
-                ? BlueprintJournalSnapshot.EMPTY
-                : journal;
-        HelpSnapshot stableHelp = help == null ? HelpSnapshot.EMPTY : help;
-        boolean hasPoints = stableJournal.researchPoints() > 0;
-        boolean hasKnowledge = stableJournal.learnedCount() > 0;
-        return new BlueprintOnboardingPlan(
-                List.of(
-                        new Step("journal", State.COMPLETE),
-                        new Step("points", hasPoints || hasKnowledge
-                                ? State.COMPLETE
-                                : State.CURRENT),
-                        new Step("bench", hasKnowledge
-                                ? State.COMPLETE
-                                : hasPoints ? State.CURRENT : State.LATER),
-                        new Step("research", hasKnowledge
-                                ? State.COMPLETE
-                                : State.LATER),
-                        new Step(mode == com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior.ANALYSIS ? "analyzer_analysis"
-                                : mode == com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior.DISABLED ? "analyzer_disabled" : "analyzer", State.OPTIONAL),
-                        new Step("villagers", State.OPTIONAL)),
-                stableHelp.entries());
+    public static BlueprintOnboardingPlan from(BlueprintJournalSnapshot journal, HelpSnapshot help) {
+        return from(journal, help, Behavior.LEGACY_CURRENCY);
     }
 
-    /** The Journal key can still open this guide when portable research is switched off. */
+    public static BlueprintOnboardingPlan from(BlueprintJournalSnapshot journal, HelpSnapshot help, Behavior mode) {
+        return build(journal, help, new Options(true, false, mode, true, true));
+    }
+
+    record Options(boolean currency, boolean portable, Behavior data, boolean gunsmith,
+            boolean researcher) {}
+
+    static BlueprintOnboardingPlan build(BlueprintJournalSnapshot journal, HelpSnapshot help, Options options) {
+        var snapshot = journal == null ? BlueprintJournalSnapshot.EMPTY : journal;
+        // A learned blueprint can come from loot or a grant. Only mark the visible balance as verified.
+        boolean funded = !options.currency() || snapshot.researchPoints() > 0;
+        var steps = new ArrayList<Step>();
+        if (options.currency()) {
+            steps.add(new Step("points", funded ? State.COMPLETE : State.CURRENT));
+        }
+        steps.add(new Step(options.portable() ? "portable" : "bench",
+                funded ? State.CURRENT : State.LATER));
+        steps.add(new Step(switch (options.data()) {
+            case ANALYSIS -> "analyzer_analysis";
+            case LEGACY_CURRENCY -> "analyzer";
+            case DISABLED -> "weapons";
+        }, State.OPTIONAL));
+        if (options.gunsmith() || options.researcher()) {
+            steps.add(new Step(options.gunsmith() && options.researcher() ? "villagers"
+                    : options.gunsmith() ? "gunsmith" : "researcher", State.OPTIONAL));
+        }
+        // Datapacks can override the default loot chance and roll count per table.
+        steps.add(new Step("explore", State.OPTIONAL));
+        return new BlueprintOnboardingPlan(steps,
+                options.currency() && help != null ? help.entries() : List.of());
+    }
+
     public static BlueprintOnboardingPlan researchDisabled() {
-        return new BlueprintOnboardingPlan(List.of(
-                new Step("journal", State.COMPLETE),
-                new Step("research_off", State.OPTIONAL)), List.of());
+        return new BlueprintOnboardingPlan(List.of(new Step("research_off", State.INFO)), List.of());
     }
 
     public record Step(String key, State state) {
@@ -67,6 +71,7 @@ public record BlueprintOnboardingPlan(List<Step> steps, List<HelpEntry> earningH
         COMPLETE,
         CURRENT,
         LATER,
-        OPTIONAL
+        OPTIONAL,
+        INFO
     }
 }

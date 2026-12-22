@@ -12,4 +12,17 @@ record TechTreeToolbar(int groupingWidth, boolean compactGrouping, boolean compa
         int maxDomainWidth = Math.max(1, domainSpace / Math.max(1, domains) - 2);
         return new TechTreeToolbar(groupingWidth, compactGrouping, fullDomainWidth > domainSpace, maxDomainWidth);
     }
+
+    record Panel(int x, int y, int width, int bottom, boolean modal) {
+        int sheetWidth(int screenWidth) { return modal ? screenWidth : x; }
+    }
+
+    static Panel panel(int width, int height) {
+        if (width < 440 || height < 260) {
+            int size = Math.min(width - 16, 308);
+            return new Panel((width - size) / 2, 8, size, height - 8, true);
+        }
+        int size = Math.max(190, Math.min(width / 3, 228));
+        return new Panel(width - size, 24, size, height, false);
+    }
 }

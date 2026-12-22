@@ -65,7 +65,7 @@ packet limit. The full configuration takes priority. Use
 `/gg research profiles [page]` and paste an ID if the list is incomplete.
 The picker accepts staged IDs and queues the same string field as the native
 editor. Apply uses the existing permission, revision and validation checks.
-The response format requires matching `neoforge-5` clients and servers.
+The response format requires matching `neoforge-12` clients and servers.
 Forge retains the native Fzzy field and its existing network format.
 
 ## Fzzy integration

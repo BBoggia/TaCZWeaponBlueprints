@@ -45,7 +45,7 @@ public final class UiSheet {
 
     public static int tileBorder(TileState state) {
         return switch (state) {
-            case LEARNED -> UiTheme.INK;
+            case LEARNED -> UiTheme.GREEN;
             case READY -> UiTheme.AMBER;
             case OPEN -> UiTheme.INK_DIM;
             case LOCKED, HIDDEN -> UiTheme.PENCIL;
@@ -78,9 +78,6 @@ public final class UiSheet {
         } else {
             dashedFrame(graphics, x, y, width, height, border);
         }
-        if (state == TileState.LEARNED) {
-            check(graphics, x + width - 9, y + 3);
-        }
         if (selected) {
             graphics.renderOutline(x - 2, y - 2, width + 4, height + 4, UiTheme.INK);
         }
@@ -101,11 +98,11 @@ public final class UiSheet {
 
     /** Fades a tile back into the paper, for blueprints a search does not match. */
     public static void dim(GuiGraphics graphics, int x, int y, int width, int height) {
-        graphics.fill(x - 2, y - 2, x + width + 2, y + height + 4, (UiTheme.SHEET & 0xFFFFFF) | 0xB8000000);
+        graphics.fill(x - 2, y - 2, x + width + 2, y + height + 4, (UiTheme.SHEET & 0xFFFFFF) | 0x88000000);
     }
 
     /** A 6x5 pixel tick. */
-    private static void check(GuiGraphics graphics, int x, int y) {
+    public static void check(GuiGraphics graphics, int x, int y) {
         int color = UiTheme.GREEN;
         graphics.fill(x, y + 2, x + 1, y + 3, color);
         graphics.fill(x + 1, y + 3, x + 2, y + 4, color);

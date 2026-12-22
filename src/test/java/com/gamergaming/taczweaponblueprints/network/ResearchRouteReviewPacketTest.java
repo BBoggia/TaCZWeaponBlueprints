@@ -36,7 +36,7 @@ class ResearchRouteReviewPacketTest {
             request().toBytes(b);b.writeVarInt(Integer.MAX_VALUE);
             assertThrows(IllegalArgumentException.class,()->new ResearchRouteReviewResultPacket(b));
         } finally {b.release();}
-        assertEquals("neoforge-5",NetworkHandler.PROTOCOL_VERSION);
+        assertEquals("neoforge-12",NetworkHandler.PROTOCOL_VERSION);
     }
     @Test void oversizedMaterialPayloadIsRejectedBeforeAllocation() {
         var b=new FriendlyByteBuf(Unpooled.buffer());try {
@@ -50,4 +50,24 @@ class ResearchRouteReviewPacketTest {
         } finally {b.release();}
     }
 
+
+    @Test void perStepCostsRoundTripAndCannotChangeTheServerTotal() {
+        var snapshot = new ResearchGuidanceSnapshot(target,ResearchGuidanceSnapshot.State.MISSING_POINTS_AND_MATERIALS,3,0,
+                ResearchCostMode.POINTS_AND_ITEMS,false,true,1,
+                List.of(new ResearchGuidanceSnapshot.MaterialProgress(List.of(target),Optional.empty(),4,2)),
+                List.of(target),List.of(target),List.of(),Optional.of(target));
+        var part = new ResearchStepCost.Part(0,4);
+        var packet = new ResearchRouteReviewResultPacket(request(),new ResearchBenchMenu.GuidanceResult(
+                ResearchBenchMenu.GuidanceResultCode.SUCCESS,Optional.of(snapshot),List.of(new ResearchStepCost(3,List.of(part)))));
+        var b = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            packet.toBytes(b);
+            assertEquals(packet,new ResearchRouteReviewResultPacket(b));
+            assertEquals(0,b.readableBytes());
+        } finally { b.release(); }
+        for (var wrong : List.of(new ResearchStepCost(4,List.of(part)),
+                new ResearchStepCost(3,List.of(new ResearchStepCost.Part(1,4))),
+                new ResearchStepCost(3,List.of(new ResearchStepCost.Part(0,1)))))
+            assertThrows(IllegalArgumentException.class, () -> ResearchStepCost.validate(snapshot,List.of(wrong)));
+    }
 }

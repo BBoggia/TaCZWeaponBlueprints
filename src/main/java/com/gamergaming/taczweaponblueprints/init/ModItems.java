@@ -24,6 +24,10 @@ public class ModItems {
         public static final DeferredHolder<Item, Item> BALLISTICS_DESK = ITEMS.register("ballistics_desk",
                 () -> new net.minecraft.world.item.BlockItem(ModBlocks.BALLISTICS_DESK.get(), new Item.Properties()));
 
+        public static final DeferredHolder<Item, Item> RESEARCH_DOCUMENT =
+                ITEMS.register("research_document",
+                        com.gamergaming.taczweaponblueprints.progression.project.ResearchDocumentItem::new);
+
         public static final DeferredHolder<Item, Item> BLUEPRINT_ITEM =
                 ITEMS.register("blueprint", () -> new BlueprintItem(
                         new Item.Properties()

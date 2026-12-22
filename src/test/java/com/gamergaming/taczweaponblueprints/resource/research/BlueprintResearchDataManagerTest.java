@@ -262,7 +262,7 @@ class BlueprintResearchDataManagerTest {
         assertEquals(1, alpha.groups().size());
     }
 
-    private static Resource resource(String json) {
+    static Resource resource(String json) {
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         return new Resource(TEST_PACK, () -> new ByteArrayInputStream(bytes));
     }
@@ -347,7 +347,7 @@ class BlueprintResearchDataManagerTest {
                 """.formatted(profileId);
     }
 
-    private static ResourceManager resourceManager(Map<ResourceLocation, Resource> resources) {
+    static ResourceManager resourceManager(Map<ResourceLocation, Resource> resources) {
         return new ResourceManager() {
             @Override
             public Set<String> getNamespaces() {
