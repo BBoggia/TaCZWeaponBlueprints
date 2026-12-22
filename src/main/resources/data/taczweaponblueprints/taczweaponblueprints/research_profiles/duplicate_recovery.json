@@ -12,15 +12,21 @@
     "ingredients": [
       {
         "items": [
-          "minecraft:paper"
+          "minecraft:iron_ingot"
         ],
-        "count": 4
+        "count": 3
       },
       {
         "items": [
-          "minecraft:iron_ingot"
+          "minecraft:copper_ingot"
         ],
         "count": 2
+      },
+      {
+        "items": [
+          "minecraft:leather"
+        ],
+        "count": 1
       }
     ]
   },
@@ -32,12 +38,12 @@
       "research_enabled": true
     },
     "attachments": {
-      "tree_enabled": false,
-      "research_enabled": false
+      "tree_enabled": true,
+      "research_enabled": true
     },
     "ammo": {
-      "tree_enabled": false,
-      "research_enabled": false
+      "tree_enabled": true,
+      "research_enabled": true
     }
   },
   "reverse_engineering": {

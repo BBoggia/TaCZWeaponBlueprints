@@ -46,10 +46,12 @@ Server settings control progression, prices and exemptions. Datapacks can change
 
 **Require earlier research** is on by default. Turn it off to research one blueprint at a time without paying for or learning earlier ones. The selected blueprint’s own requirements still apply.
 
-Select a marked Research Bench tab to see why it’s empty. The default profile enables weapon research. Operators can change prerequisites and enable the other categories here.
+Classic and Grouped include weapons, ammo and attachments by default. In Classic, bring glass for scopes and copper and gunpowder for ammo. Higher-tier guns need more iron and rarer materials.
 
-- **Forge 1.20.1** — Open **Server Settings → Research Progression** in Fzzy Config. Keep **Enable Research** on, turn on **Ammo Research** or **Attachment Research**, and save.
-- **NeoForge 1.21.1** — Open **World & Server Settings → Quick Setup**. Keep **Research** on, enable **Ammo research** or **Attachment research**, and choose **Apply**.
+Operators can adjust **Ammo Research** or **Attachment Research**.
+
+- **Forge 1.20.1** — Open **Server Settings → Research Progression** in Fzzy Config and save your changes.
+- **NeoForge 1.21.1** — Open **World & Server Settings → Quick Setup** and choose **Apply**.
 
 **TaCZ Magazines on Forge** adds empty-magazine crafting at all three Crafting Workbench levels and TaCZ’s ammo Workbench. Servers can require a compatible weapon blueprint or a minimum Workbench level. Eject an inserted magazine before analysis.
 

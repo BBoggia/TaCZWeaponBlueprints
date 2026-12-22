@@ -392,10 +392,10 @@ class BlueprintResearchSnapshotTest {
             assertEquals(BlueprintResearchProfile.DomainPolicy.ENABLED,
                     packaged.domainPolicy(com.gamergaming.taczweaponblueprints.research.tree
                             .ResearchTechTreeContract.Domain.WEAPONS));
-            assertEquals(new BlueprintResearchProfile.DomainPolicy(false, false),
+            assertEquals(BlueprintResearchProfile.DomainPolicy.ENABLED,
                     packaged.domainPolicy(com.gamergaming.taczweaponblueprints.research.tree
                             .ResearchTechTreeContract.Domain.ATTACHMENTS));
-            assertEquals(new BlueprintResearchProfile.DomainPolicy(false, false),
+            assertEquals(BlueprintResearchProfile.DomainPolicy.ENABLED,
                     packaged.domainPolicy(com.gamergaming.taczweaponblueprints.research.tree
                             .ResearchTechTreeContract.Domain.AMMO));
             assertEquals(JournalVisibility.SILHOUETTE, packaged.visibility());

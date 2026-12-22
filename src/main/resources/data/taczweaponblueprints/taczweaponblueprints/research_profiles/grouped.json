@@ -32,12 +32,12 @@
       "research_enabled": true
     },
     "attachments": {
-      "tree_enabled": false,
-      "research_enabled": false
+      "tree_enabled": true,
+      "research_enabled": true
     },
     "ammo": {
-      "tree_enabled": false,
-      "research_enabled": false
+      "tree_enabled": true,
+      "research_enabled": true
     }
   },
   "reverse_engineering": {

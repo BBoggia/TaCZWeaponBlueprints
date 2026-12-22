@@ -4,11 +4,7 @@
   "priority": 100,
   "target": {
     "blueprints": [
-      "tacz:cz75",
-      "tacz:m1911",
-      "tacz:m9a4",
-      "tacz:p320",
-      "tacz:uzi"
+      "tacz:cz75"
     ]
   },
   "visibility": "full",
@@ -16,8 +12,9 @@
   "research_cost": {
     "points": 4,
     "ingredients": [
-      { "items": ["minecraft:paper"], "count": 2 },
-      { "items": ["minecraft:iron_ingot"], "count": 1 }
+      { "items": ["minecraft:iron_ingot"], "count": 1 },
+      { "items": ["minecraft:leather"], "count": 1 },
+      { "items": ["minecraft:copper_ingot"], "count": 1 }
     ]
   }
 }

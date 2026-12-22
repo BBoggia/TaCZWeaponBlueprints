@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:mk14"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_cost": {
+    "points": 10,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 5 },
+      { "items": ["minecraft:glass"], "count": 3 },
+      { "items": ["minecraft:leather"], "count": 1 },
+      { "items": ["minecraft:gold_ingot"], "count": 1 }
+    ]
+  }
+}

@@ -4,18 +4,7 @@
   "priority": 100,
   "target": {
     "blueprints": [
-      "tacz:ai_awp",
-      "tacz:fn_evolys",
-      "tacz:m107",
-      "tacz:m4a1",
-      "tacz:m95",
-      "tacz:mk14",
-      "tacz:qbz_191",
-      "tacz:rpk",
-      "tacz:scar_h",
-      "tacz:scar_l",
-      "tacz:spr15hb",
-      "tacz:type_81"
+      "tacz:ai_awp"
     ]
   },
   "visibility": "full",
@@ -23,8 +12,10 @@
   "research_cost": {
     "points": 10,
     "ingredients": [
-      { "items": ["minecraft:paper"], "count": 5 },
-      { "items": ["minecraft:iron_ingot"], "count": 4 }
+      { "items": ["minecraft:iron_ingot"], "count": 5 },
+      { "items": ["minecraft:glass"], "count": 3 },
+      { "items": ["minecraft:green_dye"], "count": 1 },
+      { "items": ["minecraft:amethyst_shard"], "count": 1 }
     ]
   }
 }

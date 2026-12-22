@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 1,
+  "target": {
+    "blueprints": [
+      "tacz:m1866"
+    ]
+  },
+  "visibility": "preview",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 8,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 2 },
+      { "tag": "minecraft:planks", "count": 1 },
+      { "items": ["minecraft:copper_ingot"], "count": 1 }
+    ]
+  }
+}

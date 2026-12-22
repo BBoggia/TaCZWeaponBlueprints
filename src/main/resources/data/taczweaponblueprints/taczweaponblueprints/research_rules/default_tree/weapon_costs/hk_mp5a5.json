@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:hk_mp5a5"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_cost": {
+    "points": 6,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 1 },
+      { "items": ["minecraft:black_dye"], "count": 1 },
+      { "items": ["minecraft:leather"], "count": 1 }
+    ]
+  }
+}

@@ -118,7 +118,17 @@ class DefaultTaCZResearchTreeTest {
             if (!rule.target().exactOnly()) {
                 continue;
             }
-            assertEquals(100, rule.priority());
+            var ingredients = rule.researchCost().orElseThrow().ingredients();
+            assertTrue(ingredients.size() >= 2);
+            assertTrue(ingredients.stream().flatMap(i -> i.items().stream())
+                    .anyMatch(item -> item.equals(id("minecraft:iron_ingot"))
+                            || item.equals(id("minecraft:copper_ingot"))));
+            if (rule.priority() == 1) {
+                assertEquals(JournalVisibility.PREVIEW, rule.visibility().orElseThrow());
+                assertTrue(rule.target().blueprints().stream().noneMatch(expected::contains));
+                continue;
+            }
+            assertTrue(rule.priority() == 99 || rule.priority() == 100);
             assertEquals(JournalVisibility.FULL, rule.visibility().orElseThrow());
             assertTrue(rule.treeEnabled().orElse(false));
             for (ResourceLocation target : rule.target().blueprints()) {
@@ -132,6 +142,10 @@ class DefaultTaCZResearchTreeTest {
         assertEquals(expected, targets);
         assertEquals(OFFICIAL_GUNS, pinnedTaCZ118RecipeGuns());
         assertEquals(172, targets.size());
+        var all = snapshot.rules().values().stream().filter(r -> r.target().exactOnly())
+                .flatMap(r -> r.target().blueprints().stream()).toList();
+        assertEquals(206, all.size());
+        assertEquals(all.size(), Set.copyOf(all).size());
 
         BlueprintResearchRule gunFallback = snapshot.rules().get(
                 id("taczweaponblueprints:fallback_guns"));
@@ -147,6 +161,29 @@ class DefaultTaCZResearchTreeTest {
                 List.of(BlueprintKind.AMMO),
                 snapshot.rules().get(id("taczweaponblueprints:fallback_ammo"))
                         .target().selector().orElseThrow().blueprintKinds());
+    }
+
+    @Test
+    void classicMaterialsReflectEquipmentAndBenchTier() throws Exception {
+        var snapshot = packagedSnapshot();
+        Map<ResourceLocation, Map<ResourceLocation, Integer>> materials = new LinkedHashMap<>();
+        for (var rule : snapshot.rules().values()) {
+            if (!rule.target().exactOnly()) continue;
+            var counts = new LinkedHashMap<ResourceLocation, Integer>();
+            for (var ingredient : rule.researchCost().orElseThrow().ingredients()) {
+                for (var item : ingredient.items()) counts.put(item, ingredient.count());
+            }
+            for (var blueprint : rule.target().blueprints()) materials.put(blueprint, counts);
+        }
+        var iron = id("minecraft:iron_ingot");
+        assertEquals(1, materials.get(id("tacz:uzi")).get(iron));
+        assertEquals(3, materials.get(id("tacz:ak47")).get(iron));
+        assertEquals(6, materials.get(id("tacz:minigun")).get(iron));
+        assertTrue(materials.get(id("tacz:minigun")).containsKey(id("minecraft:diamond")));
+        assertTrue(materials.get(id("tacz:grip_rk6")).containsKey(id("minecraft:leather")));
+        assertTrue(materials.get(id("tacz:scope_standard_8x")).containsKey(id("minecraft:glass")));
+        assertEquals(Map.of(id("minecraft:copper_ingot"), 1, id("minecraft:gunpowder"), 1),
+                materials.get(id("tacz:9mm")));
     }
 
     @Test
@@ -617,7 +654,7 @@ class DefaultTaCZResearchTreeTest {
 
     @Test
     void disabledTechDomainEntriesRemainDormantWhenPreferredContentIsMissing() throws Exception {
-        BlueprintResearchSnapshot snapshot = packagedSnapshot();
+        BlueprintResearchSnapshot snapshot = weaponsOnlySnapshot();
         Map<ResourceLocation, BlueprintData> catalog = completePinnedCatalog();
         ResourceLocation attachmentRoot = id("tacz:grip_rk6");
         ResourceLocation attachmentFallback = id("tacz:sight_acro_pistol");
@@ -661,7 +698,7 @@ class DefaultTaCZResearchTreeTest {
 
     @Test
     void disabledTechDomainEntriesRemainUnavailableWhenPreferredContentIsBlocked() throws Exception {
-        BlueprintResearchSnapshot snapshot = packagedSnapshot();
+        BlueprintResearchSnapshot snapshot = weaponsOnlySnapshot();
         Map<ResourceLocation, BlueprintData> catalog = completePinnedCatalog();
         Set<String> blocked = Set.of("tacz:grip_rk6", "tacz:9mm");
 
@@ -692,8 +729,8 @@ class DefaultTaCZResearchTreeTest {
     }
 
     @Test
-    void addonAmmoAndAttachmentsKeepAuthoredFallbacksButAreDormantByDefault() throws Exception {
-        BlueprintResearchSnapshot snapshot = packagedSnapshot();
+    void addonAmmoAndAttachmentsKeepAuthoredFallbacksWhenDisabled() throws Exception {
+        BlueprintResearchSnapshot snapshot = weaponsOnlySnapshot();
         ResourceLocation ammo = id("example_pack:test_ammo");
         ResourceLocation attachment = id("example_pack:test_scope");
         Map<ResourceLocation, BlueprintData> catalog = new LinkedHashMap<>(catalog(OFFICIAL_GUNS));
@@ -759,7 +796,7 @@ class DefaultTaCZResearchTreeTest {
 
     @Test
     void disabledAmmoResearchStillAllowsPhysicalBlueprintLearning() throws Exception {
-        BlueprintResearchSnapshot snapshot = packagedSnapshot();
+        BlueprintResearchSnapshot snapshot = weaponsOnlySnapshot();
         ResourceLocation ammo = id("tacz:45acp");
         Map<ResourceLocation, BlueprintData> catalog = completePinnedCatalog();
         PlayerRecipeData playerData = new PlayerRecipeData();
@@ -792,7 +829,7 @@ class DefaultTaCZResearchTreeTest {
     }
 
     @Test
-    void pinnedAmmoAndAttachmentPoliciesRemainAuthoredButDormantByDefault() throws Exception {
+    void pinnedAmmoAndAttachmentPoliciesAreResearchableByDefault() throws Exception {
         BlueprintResearchSnapshot snapshot = packagedSnapshot();
         Set<ResourceLocation> attachments = pinnedRecipeIds(
                 "fixtures/tacz-1.1.8-attachment-recipes.txt");
@@ -814,8 +851,8 @@ class DefaultTaCZResearchTreeTest {
                                     snapshot, TECH_TREE_ID, blueprintId, entry.getValue())
                             .placement()
                             .orElseThrow();
-            assertFalse(definition.treeEnabled());
-            assertFalse(definition.researchEnabled());
+            assertTrue(definition.treeEnabled());
+            assertTrue(definition.researchEnabled());
             assertEquals(JournalVisibility.FULL, definition.visibility());
             assertFalse(definition.requiresDiscovery());
             if (definition.prerequisites().isEmpty()) {
@@ -948,13 +985,15 @@ class DefaultTaCZResearchTreeTest {
         assertTrue(economy.maximumLeafSinglePathCost()
                 <= economy.maximumLeafUnlockClosureCost());
         assertEquals(5_477, economy.finiteIncomeCoverageBasisPoints());
-        assertTrue(topology.domain(Domain.ATTACHMENTS).isEmpty());
-        assertTrue(topology.domain(Domain.AMMO).isEmpty());
+        assertEquals(ResearchTechTreeContract.DEFAULT_ATTACHMENT_COUNT,
+                topology.domain(Domain.ATTACHMENTS).orElseThrow().nodeCount());
+        assertEquals(ResearchTechTreeContract.DEFAULT_AMMO_COUNT,
+                topology.domain(Domain.AMMO).orElseThrow().nodeCount());
     }
 
     @Test
     void serverCategorySettingsEnableBundledResearchWithoutChangingAuthoredData() throws Exception {
-        var original = packagedSnapshot();
+        var original = weaponsOnlySnapshot();
         var catalog = completePinnedCatalog();
         var enabled = original.withDomainSettings(new ResearchDomainSettings(
                 ResearchDomainMode.ENABLED, ResearchDomainMode.ENABLED));
@@ -995,7 +1034,7 @@ class DefaultTaCZResearchTreeTest {
     }
 
     @Test
-    void packagedTechTreeDefinesDynamicBandsAndDormantOptInDomains() throws Exception {
+    void packagedTechTreeDefinesDynamicBandsAndEnabledDomains() throws Exception {
         BlueprintResearchSnapshot snapshot = packagedSnapshot();
         BlueprintResearchProfile profile = snapshot.profiles().get(PROFILE_ID);
         assertEquals(BlueprintResearchProfile.ANALYZER_FORMAT, profile.format());
@@ -1012,9 +1051,9 @@ class DefaultTaCZResearchTreeTest {
                 profile.crafting().ammo().mode());
         assertEquals(BlueprintResearchProfile.DomainPolicy.ENABLED,
                 profile.domainPolicy(Domain.WEAPONS));
-        assertEquals(new BlueprintResearchProfile.DomainPolicy(false, false),
+        assertEquals(BlueprintResearchProfile.DomainPolicy.ENABLED,
                 profile.domainPolicy(Domain.ATTACHMENTS));
-        assertEquals(new BlueprintResearchProfile.DomainPolicy(false, false),
+        assertEquals(BlueprintResearchProfile.DomainPolicy.ENABLED,
                 profile.domainPolicy(Domain.AMMO));
         assertEquals(TECH_TREE_ID, profile.techTree().orElseThrow());
         assertEquals(id("tacz:grip_rk6"),
@@ -1195,25 +1234,25 @@ class DefaultTaCZResearchTreeTest {
     }
 
     @Test
-    void packagedTechTreePublishesOnlyWeaponsWhileDormantDataRemainsAuthored()
+    void packagedTechTreePublishesAllThreeDomains()
             throws Exception {
         BlueprintResearchSnapshot snapshot = packagedSnapshot();
         ResearchTreePublication publication = packagedPublication(snapshot);
 
-        assertEquals(OFFICIAL_GUNS.size(), publication.graph().nodes().size());
+        assertEquals(ResearchTechTreeContract.DEFAULT_CONTENT_TOTAL, publication.graph().nodes().size());
         assertEquals(OFFICIAL_GUNS.size(), publication.legacyGraph().nodes().size());
         assertEquals(OFFICIAL_GUNS.size(), publication.presentation().groups().stream()
                 .flatMap(group -> group.members().stream())
                 .count());
         assertTrue(publication.techTree().available());
         assertEquals(TECH_TREE_ID, publication.techTree().treeId().orElseThrow());
-        assertEquals(OFFICIAL_GUNS.size(), publication.techTree().memberCount());
-        assertEquals(List.of(Domain.WEAPONS),
+        assertEquals(ResearchTechTreeContract.DEFAULT_CONTENT_TOTAL, publication.techTree().memberCount());
+        assertEquals(List.of(Domain.WEAPONS, Domain.ATTACHMENTS, Domain.AMMO),
                 publication.techTree().domains().stream()
                         .map(value -> value.domain())
                         .toList());
         assertEquals(
-                Map.of(Domain.WEAPONS, 53L),
+                Map.of(Domain.WEAPONS, 53L, Domain.ATTACHMENTS, 95L, Domain.AMMO, 24L),
                 publication.techTree().domains().stream().collect(
                         java.util.stream.Collectors.toMap(
                                 ResearchTechTreePresentation.DomainView::domain,
@@ -1228,7 +1267,7 @@ class DefaultTaCZResearchTreeTest {
     }
 
     @Test
-    void packagedTechTreeLayoutFitsTheEnabledWeaponDomain() throws Exception {
+    void packagedTechTreeLayoutFitsAllThreeDomains() throws Exception {
         ResearchTreePublication publication = packagedPublication(packagedSnapshot());
         ResearchTechTreeProjectionCatalog projections =
                 ResearchTechTreeProjectionBuilder.build(publication);
@@ -1237,11 +1276,11 @@ class DefaultTaCZResearchTreeTest {
         ResearchTechTreeLayoutCatalog layouts = ResearchTechTreeLayoutEngine.layoutCatalog(
                 projections, ResearchTechTreeLayoutPolicy.DEFAULT);
 
-        assertEquals(List.of(Domain.WEAPONS), layouts.domains());
+        assertEquals(List.of(Domain.WEAPONS, Domain.ATTACHMENTS, Domain.AMMO), layouts.domains());
         ResearchTechTreeLayout weapons = layouts.layout(Domain.WEAPONS).orElseThrow();
         assertEquals(OFFICIAL_GUNS.size(), weapons.graphLayout().nodes().size());
-        assertTrue(layouts.layout(Domain.ATTACHMENTS).isEmpty());
-        assertTrue(layouts.layout(Domain.AMMO).isEmpty());
+        assertEquals(95, layouts.layout(Domain.ATTACHMENTS).orElseThrow().graphLayout().nodes().size());
+        assertEquals(24, layouts.layout(Domain.AMMO).orElseThrow().graphLayout().nodes().size());
         assertEquals(1, projections.projection(Domain.WEAPONS).orElseThrow()
                 .presentation().lanes().size());
         assertTrue(weapons.graphLayout().groupRegions().isEmpty());
@@ -1585,13 +1624,27 @@ class DefaultTaCZResearchTreeTest {
     }
 
     private static BlueprintResearchSnapshot packagedSnapshot(boolean grouped) throws Exception {
+        return packagedSnapshot(grouped, true);
+    }
+
+    private static BlueprintResearchSnapshot weaponsOnlySnapshot() throws Exception {
+        return packagedSnapshot(false, false);
+    }
+
+    private static BlueprintResearchSnapshot packagedSnapshot(boolean grouped, boolean useDefaults) throws Exception {
         BlueprintResearchProfile profile;
         try (var stream = DefaultTaCZResearchTreeTest.class.getClassLoader().getResourceAsStream(
                 "data/taczweaponblueprints/taczweaponblueprints/research_profiles/duplicate_recovery.json")) {
             assert stream != null;
-            profile = BlueprintResearchProfile.CODEC.parse(
-                            JsonOps.INSTANCE,
-                            JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)))
+            var json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            if (!useDefaults) {
+                for (String name : List.of("ammo", "attachments")) {
+                    var domain = json.getAsJsonObject("domain_policies").getAsJsonObject(name);
+                    domain.addProperty("tree_enabled", false);
+                    domain.addProperty("research_enabled", false);
+                }
+            }
+            profile = BlueprintResearchProfile.CODEC.parse(JsonOps.INSTANCE, json)
                     .result()
                     .orElseThrow();
         }

@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:bayonet_6h3",
+      "tacz:bayonet_m9"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 2,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 1 },
+      { "items": ["minecraft:flint"], "count": 1 },
+      { "items": ["minecraft:leather"], "count": 1 }
+    ]
+  },
+  "prerequisites": [
+    "tacz:grip_rk6"
+  ]
+}

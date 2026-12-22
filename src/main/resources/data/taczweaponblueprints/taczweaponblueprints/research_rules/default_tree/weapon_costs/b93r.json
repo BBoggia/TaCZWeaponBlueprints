@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:b93r"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_cost": {
+    "points": 8,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 5 },
+      { "items": ["minecraft:copper_ingot"], "count": 3 },
+      { "items": ["minecraft:redstone"], "count": 3 },
+      { "items": ["minecraft:gold_ingot"], "count": 1 }
+    ]
+  }
+}

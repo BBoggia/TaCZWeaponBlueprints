@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:rhino357"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_cost": {
+    "points": 6,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 3 },
+      { "items": ["minecraft:copper_ingot"], "count": 2 },
+      { "items": ["minecraft:leather"], "count": 1 }
+    ]
+  }
+}

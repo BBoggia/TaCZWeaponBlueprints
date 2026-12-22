@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:scope_standard_8x",
+      "tacz:scope_mk5hd"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 12,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 3 },
+      { "items": ["minecraft:glass"], "count": 4 },
+      { "items": ["minecraft:gold_ingot"], "count": 1 },
+      { "items": ["minecraft:amethyst_shard"], "count": 1 }
+    ]
+  },
+  "prerequisites": [
+    "tacz:scope_elcan_4x"
+  ]
+}

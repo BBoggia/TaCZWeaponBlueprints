@@ -77,7 +77,7 @@ generated prerequisites, or the published `max_nodes_per_layer` value.
 - Existing format-2 layouts that omit `width_mode` remain fixed.
 - Manually authored trees may choose either fixed or dynamic width; automatic
   generation is not required.
-- Attachment and ammunition research remains disabled by the packaged profile.
+- The packaged profile enables attachment and ammunition research.
 - Protocol 39 carries the resolved server width and the opt-in 21–28 capacity
   envelope to the client.
 - Automatic topology version `tacz-gun-placement-v13` identifies the current

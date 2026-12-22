@@ -19,6 +19,8 @@ documentation.
 
 ### Changed
 
+- Ammo and attachment blueprints now appear in the Tech Tree by default in Classic and Grouped. You still need to learn them. Servers can turn either category off.
+- Classic now uses different research materials for each type of equipment. Collect copper and gunpowder for ammo, glass for optics and leather for grips. Higher-tier guns need more iron and rare materials such as gold, amethyst or diamonds. Base Scrap prices stay the same.
 - **Edit Current Tree** copies existing research. **Create New Tree** starts empty with the same catalog. Separate tooltips explain each choice and show when operator access is required.
 - The Mods menu opens settings during multiplayer sessions, including when joining a server directly.
 - Place any Blueprint Analyzer by its left half, just like the Research Bench. Existing stations stay in place.

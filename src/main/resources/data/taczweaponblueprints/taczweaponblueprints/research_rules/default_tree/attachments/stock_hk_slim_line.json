@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:stock_hk_slim_line",
+      "tacz:stock_militech_b5"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 10,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 3 },
+      { "items": ["minecraft:leather"], "count": 3 },
+      { "items": ["minecraft:black_dye"], "count": 1 },
+      { "items": ["minecraft:gold_ingot"], "count": 1 }
+    ]
+  },
+  "prerequisites": [
+    "tacz:sight_coyote"
+  ]
+}

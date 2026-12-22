@@ -3,7 +3,9 @@
   "profile": "taczweaponblueprints:duplicate_recovery",
   "priority": 100,
   "target": {
-    "blueprints": ["tacz:rpg_rocket", "tacz:50bmg"]
+    "blueprints": [
+      "tacz:rpg_rocket"
+    ]
   },
   "visibility": "full",
   "tree_enabled": true,
@@ -12,9 +14,14 @@
   "research_cost": {
     "points": 12,
     "ingredients": [
-      { "items": ["minecraft:paper"], "count": 6 },
-      { "items": ["minecraft:gold_ingot"], "count": 2 }
+      { "items": ["minecraft:iron_ingot"], "count": 4 },
+      { "items": ["minecraft:copper_ingot"], "count": 3 },
+      { "items": ["minecraft:gunpowder"], "count": 4 },
+      { "items": ["minecraft:redstone"], "count": 3 },
+      { "items": ["minecraft:gold_ingot"], "count": 1 }
     ]
   },
-  "prerequisites": ["tacz:338"]
+  "prerequisites": [
+    "tacz:338"
+  ]
 }

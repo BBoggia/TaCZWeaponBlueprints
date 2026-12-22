@@ -3,7 +3,9 @@
   "profile": "taczweaponblueprints:duplicate_recovery",
   "priority": 100,
   "target": {
-    "blueprints": ["tacz:792x57", "tacz:762x54", "tacz:50ae", "tacz:762x39"]
+    "blueprints": [
+      "tacz:792x57"
+    ]
   },
   "visibility": "full",
   "tree_enabled": true,
@@ -12,9 +14,12 @@
   "research_cost": {
     "points": 8,
     "ingredients": [
-      { "items": ["minecraft:paper"], "count": 4 },
-      { "items": ["minecraft:iron_ingot"], "count": 3 }
+      { "items": ["minecraft:copper_ingot"], "count": 3 },
+      { "items": ["minecraft:iron_ingot"], "count": 1 },
+      { "items": ["minecraft:gunpowder"], "count": 2 }
     ]
   },
-  "prerequisites": ["tacz:556x45"]
+  "prerequisites": [
+    "tacz:556x45"
+  ]
 }

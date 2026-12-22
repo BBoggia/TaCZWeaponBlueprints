@@ -369,7 +369,7 @@ contract through the current unified-domain implementation. Leave a box
 unchecked until that behavior has been confirmed in a real client/server run.
 
 - [ ] Tech Tree is the sole player-facing choice; the dormant Branches and All Weapons projections never appear in compact or fullscreen navigation.
-- [ ] With the packaged profile, Tech Tree opens Weapons and shows Attachment and Ammo domain slots as disabled/empty without publishing their nodes.
+- [ ] With the packaged profile, open Weapons, Attachments and Ammo and check that each tab shows researchable entries.
 - [ ] Compact Tech Tree mode shows three direct domain icons in stable Weapons, Attachments, Ammo order; hover/narration identifies the domain and visible blueprint count, and a domain with no visible publication is disabled rather than opening a stale tree.
 - [ ] Compact and fullscreen show the same three stable domain slots after removing one domain during `/reload`; the missing slot is disabled, Page Up/Page Down skips it in both directions, and restoring the domain makes the same slot usable again.
 - [ ] Switching among Compact, Balanced, and Spacious changes both horizontal and ordinary row spacing without hiding the Tech Tree; Custom maximum spacing values remain bounded and a rejected visual layout falls back to Balanced.
@@ -385,9 +385,9 @@ unchecked until that behavior has been confirmed in a real client/server run.
 - [ ] With a disposable format-2 profile that enables every domain, Weapons, Attachments, and Ammo each show one cohesive tree with Glock 17, RK-6, and 9mm as their respective bottom entry nodes.
 - [ ] Changing Research Tree spacing or crossing/compaction passes reflows every enabled Tech domain atomically, while a state-only research update preserves their cameras and geometry.
 - [ ] Following connectors from each entry can reach every node in that domain, never moves down an authored tier, and does not require switching domains for default content.
-- [ ] Under the packaged profile, removing or blacklisting RK-6 or 9mm does not activate a fallback or publish either disabled domain; after enabling the domain in a disposable profile, the next configured Starter is promoted normally.
-- [ ] Under the packaged profile, all 95 default attachments and 24 ammunition types are absent from Tech Tree research, while representative physical blueprints still learn successfully.
-- [ ] After explicitly enabling both domains in a disposable format-2 profile, all 95 attachments and 24 ammunition types can be selected and their Starter, Basic, and Apex entries retain the authored 2, 4, and 12 RP costs.
+- [ ] Disable both categories and remove RK-6 or 9mm. Re-enable the categories and verify the next configured Starter appears.
+- [ ] With the pinned catalog, verify all 95 attachments and 24 ammo types appear by default. Check the base prices of 2, 4 and 12 for Starter, Basic and Apex before tier multipliers.
+- [ ] Disable each category and verify physical blueprints still work and learned progress survives.
 - [ ] With `review_handling` omitted or set to `exclude`, warning-bearing or unscoreable add-on content remains in its safe fallback area, remains governed by its existing research rule, and creates no automatic prerequisite.
 - [ ] With bundled format-2 `connected` + `place_connected`, warning-bearing add-on guns occupy append-stable deterministic ranks no wider than the population-resolved 9–20-node capacity and connect through the authored foundation instead of collecting in one narrow trunk or a separate component.
 - [ ] With an opt-in 9–28 dynamic layout and more than 300 tree-visible weapons, status resolves a capacity above 20, Fit still frames the full canvas, and normal zoom/pan/hit testing remain responsive. Restoring the bundled 9–20 policy restores its prior geometry.
@@ -419,7 +419,7 @@ unchecked until that behavior has been confirmed in a real client/server run.
 - [ ] In an authored-only profile, omit a recipe-backed weapon from the Tech Tree but give it an explicit format-4 crafting rule. After learning it outside the tree, confirm the correct Workbench shows or rejects it from the crafting policy alone. A missing research assignment must not make crafting policy unavailable.
 - [ ] Give one weapon a broad research-tier or research-gate rule and a more specific crafting-only rule, then reverse the arrangement. Confirm each action selects its own most-specific applicable rule and an override scoped only to the other action does not erase profile-level gates.
 - [ ] Starting from a version-3 server config, upgrade without editing the new crafting controls. Confirm representative guns, ammo, and attachments retain their profile-defined crafting results and existing Blueprint-Free selectors still bypass knowledge only.
-- [ ] Change the ammo and attachment crafting strategies through every fixed-level, no-level, disabled, and profile option. Confirm the matching Workbench recipes update without adding either category to the Tech Tree; for ammo, also verify Match Earliest Gun and its unlinked fallback.
+- [ ] Change the ammo and attachment crafting strategies through every fixed-level, no-level, disabled, and profile option. Confirm the matching Workbench recipes update without changing which categories appear in the Tech Tree; for ammo, also verify Match Earliest Gun and its unlinked fallback.
 - [ ] Put one category or subgroup in both the no-level and disabled lists, then add an exact override for one matching blueprint. Disabled must win the broad conflict, the exact override must win for its one target, and changing these settings with a Workbench open must replace the old allow-list before another craft can complete.
 - [ ] Confirm an existing `tacz:gun_smith_table`, an exactly mapped gun-pack workstation, an unknown workstation using the fallback tier, and an unknown unrestricted workstation each follow their configured policy. No TaCZ crafting screen should offer a Research button.
 - [ ] Open a crafting Workbench on a delayed or throttled connection. While the recipe response is pending, confirm TaCZ tabs can initialize but no recipe or previous-menu selection is selectable; the screen should show that it is checking access.
@@ -493,7 +493,7 @@ unchecked until that behavior has been confirmed in a real client/server run.
 - [ ] A stale selected node returns safely to Browse after its rule or content is removed.
 - [ ] Removing a TaCZ content pack leaves no broken connector or crash; restoring it makes persisted unlocks usable again.
 - [ ] An unmatched add-on gun receives a named/icon preview node and follows the active automatic-placement/review policy without first finding its physical blueprint.
-- [ ] Under the packaged profile, unmatched ammo and attachments retain their authored 4 RP Preview fallback rules but remain non-researchable and unpublished; enabling their domains makes the fallbacks selectable without fabricating prerequisites.
+- [ ] Unmatched ammo and attachments show Preview entries with a base cost of 4 and no invented prerequisites.
 - [ ] Large generated add-on weapon families wrap across Tech Tree rows instead of one ultra-wide strip, and repeated reloads produce the same placement.
 - [ ] Changing dormant legacy group metadata during `/reload` does not change the visible Tech Tree or reintroduce a hidden view selector.
 - [ ] Dedicated server rejects a client with any protocol other than `neoforge-12`.

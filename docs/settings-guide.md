@@ -48,10 +48,10 @@ The Research Bench and Portable Research still check the selected blueprint's
 own requirements. For example, a Tier 2 purchase still needs a suitable bench
 when bench tiers apply. Switching back keeps everything already learned.
 
-To enable the bundled ammo and attachment Tech Trees, set **Ammo research** and
-**Attachment research** to **Enabled**, keep **Research** enabled, and choose
-**Apply**. No additional datapack or reload is needed. **Use Profile** follows
-your active datapack; the bundled profile enables weapon research only.
+**Ammo research** and **Attachment research** follow your active datapack
+when set to **Use Profile**. Classic and Grouped enable both by default.
+To change either category, keep **Research** enabled, select your preference
+and choose **Apply**. Learned blueprints stay saved.
 
 **Gameplay Summary** switches between the saved settings and your unsaved
 changes. Select a setting in the summary to open its Advanced category.

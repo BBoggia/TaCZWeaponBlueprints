@@ -191,8 +191,7 @@ The build also runs `verifyGroupedRouteRolloutContract`. It requires the Phase
 `build/reports/grouped-route-rollout.json`. Confirm it pins
 `grouped-routes-v1-rollout-v1`, records the grouped merge interval as ignored,
 labels the group-aware route-balance guard plus its separate legacy-AND
-compatibility guard, and keeps Weapons
-enabled while Attachment and Ammunition research remain disabled. Confirm the
+compatibility guard, and enables research for Weapons, Attachments and Ammunition. Confirm the
 JAR manifest and release-candidate report contain the same rollout contract.
 
 The build also runs `verifyGroupedRouteSelectionContract`. It consumes the
@@ -244,12 +243,11 @@ automated report does not replace the before/after Minecraft screenshots in
 For the unified Tech Tree, packaged-artifact verification reconstructs the
 exact release data and requires a format-2 dynamic-band tree, a contiguous
 explicit-rank 53-weapon bundle bounded to nine nodes per rank, preserved
-format-1 opt-in placement data for 95 attachments and 24 ammunition types,
+format-1 placement data for 95 attachments and 24 ammunition types,
 Glock 17/RK-6/9mm authored roots, same-domain monotonic prerequisites, complete
 authored root reachability, correctly routed kind fallbacks, and all live or
-data-referenced localization. It also requires the format-2 packaged profile
-to publish/research Weapons only while retaining disabled Attachment and Ammo
-domain policies. The automatic merge interval is validated as bounded policy,
+data-referenced localization. It also requires the packaged profile
+to enable research for Weapons, Attachments and Ammo. The automatic merge interval is validated as bounded policy,
 not frozen to one release value; it is explicitly ignored by
 `grouped_routes_v1` and remains active only where the legacy strategy/layering
 classification says so. Format-2 layering has no required levels-per-tier

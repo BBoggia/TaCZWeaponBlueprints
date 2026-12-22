@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:45acp"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 4,
+    "ingredients": [
+      { "items": ["minecraft:copper_ingot"], "count": 2 },
+      { "items": ["minecraft:gunpowder"], "count": 1 }
+    ]
+  },
+  "prerequisites": [
+    "tacz:9mm"
+  ]
+}
