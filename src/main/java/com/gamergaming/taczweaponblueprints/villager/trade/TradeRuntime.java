@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.villager.trade;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import java.util.*;
 import com.gamergaming.taczweaponblueprints.compat.magazines.*;
 import com.gamergaming.taczweaponblueprints.init.ModConfigs;
@@ -78,6 +80,7 @@ public final class TradeRuntime {
                         ? "" : "no_allowed_compatible_gun";
             }
             boolean knowledge = output.kind() == Kind.ANALYSIS_FRAGMENTS || output.kind() == Kind.BLUEPRINT;
+            if (knowledge && !ProjectAccess.independent(id)) return "research_only";
             BlueprintKind kind = switch (output.kind()) {
                 case GUN, ANALYSIS_FRAGMENTS, BLUEPRINT -> BlueprintKind.GUN;
                 case AMMO -> BlueprintKind.AMMO;
@@ -132,7 +135,7 @@ public final class TradeRuntime {
             var player = new ResearchDataPoolResolver.PlayerView(Set.of(), c.catalog().blueprints().keySet(), Map.of());
             var pool = ResearchDataPoolResolver.evaluate(poolContext, owner.orElseThrow(), c.profileId(), AnalyzerTier.TIER_3,
                     config.dataSettings().defaults(), player, id -> equipmentReason(id, BlueprintKind.GUN, 0, false).isEmpty()
-                            && !config.accessSnapshot().isProgressionExempt(id, c.catalog().blueprints().get(id)));
+                            && ProjectAccess.independent(id) && !config.accessSnapshot().isProgressionExempt(id, c.catalog().blueprints().get(id)));
             return pool.ready() ? "" : "data_pool_" + pool.status().name().toLowerCase(Locale.ROOT);
         }
         @Override public List<Choice> magazineCandidates(Output output) {

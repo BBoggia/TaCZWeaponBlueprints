@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.progression.fragment;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import com.gamergaming.taczweaponblueprints.progression.currency.*;
 
 import java.util.Map;
@@ -379,6 +381,7 @@ public final class BlueprintFragmentAnalysisService {
     }
 
     private static PolicyContext policy(ResourceLocation target) {
+        if (!ProjectAccess.independent(target)) return null;
         if (target == null || BlueprintDataManager.SERVER.getBlueprintData(target.toString()) == null) {
             return null;
         }

@@ -16,6 +16,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import com.gamergaming.taczweaponblueprints.item.BlueprintData;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogCompiler;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogInputs;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchNodeId;
+import com.gamergaming.taczweaponblueprints.research.tree.automatic.tacz.AutomaticWeaponPlacementCandidateManager;
 import com.gamergaming.taczweaponblueprints.item.BlueprintKind;
 import com.gamergaming.taczweaponblueprints.progression.gate.ProgressionGateCondition;
 import com.gamergaming.taczweaponblueprints.progression.gate.ProgressionGateCondition.Disclosure;
@@ -139,6 +143,31 @@ class BlueprintGunCraftingPolicyResolverTest {
                 policy.source());
         assertTrue(policy.reviewRequired());
         assertEquals(Optional.of(70), policy.automaticScore());
+    }
+
+    @Test
+    void classicCatalogKeepsAuthoredOnlyPlacementsAndOmissions() {
+        var placed = id("test:placed");
+        var omitted = id("test:omitted");
+        var excluded = id("test:excluded");
+        var catalog = gunCatalog(placed, omitted, excluded);
+        var research = authoredResearch(profile(BlueprintResearchProfile.CURRENT_FORMAT, Optional.of(TREE),
+                BlueprintCraftingProfilePolicy.DEFAULT), Map.of(), Map.of(),
+                List.of(authoredEntry(placed, Tier.ADVANCED), authoredEntry(excluded, Tier.ADVANCED)));
+        var settings = new com.gamergaming.taczweaponblueprints.compat.fzzy_config.BlueprintConfig();
+        var tiers = BlueprintProgressionPolicyResolver.resolve(research, catalog, 1, 1,
+                Map.of(), settings.researchFeatureSnapshot());
+        var inputs = new ResearchCatalogInputs(settings.progressionSnapshot(), Map.of(), Map.of(),
+                ignored -> false, excluded::equals);
+        var graph = ResearchCatalogCompiler.compile(1, research, catalog, tiers,
+                AutomaticWeaponPlacementCandidateManager.INSTANCE.publication(), inputs, Optional.empty())
+                .profiles().get(PROFILE);
+        assertEquals(Optional.of(TREE), graph.tree());
+        assertTrue(graph.nodes().get(new ResearchNodeId(PROFILE, placed)).classic().orElseThrow().treeEnabled());
+        assertFalse(graph.nodes().get(new ResearchNodeId(PROFILE, omitted)).classic().orElseThrow().treeEnabled());
+        var exempt = graph.nodes().get(new ResearchNodeId(PROFILE, excluded)).classic().orElseThrow();
+        assertTrue(exempt.exempt());
+        assertFalse(exempt.treeEnabled());
     }
 
     @Test

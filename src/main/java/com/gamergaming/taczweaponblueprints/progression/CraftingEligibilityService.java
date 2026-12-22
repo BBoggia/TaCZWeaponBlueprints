@@ -1,6 +1,10 @@
 package com.gamergaming.taczweaponblueprints.progression;
 
 import java.util.ArrayList;
+import com.gamergaming.taczweaponblueprints.research.catalog.*;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectService;
+import com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionPolicyManager;
+import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchDataManager;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -57,11 +61,12 @@ public final class CraftingEligibilityService {
             return Evaluation.blocked(Status.INVALID_REQUEST);
         }
         boolean blueprintsEnabled = ModConfigs.BLUEPRINT.enableBlueprints.get();
+        boolean customOnly = !blueprintsEnabled && enforceCustomOnly();
         boolean nativeWorkbench = CraftingWorkbenchTierResolver
                 .isNativeCraftingWorkbench(menu.getBlockId());
         boolean magazineRecipe = TaCZMagazinesAdapter.isGeneratedRecipe(requestedRecipeId);
         ResearchWorkbenchContext workbench = null;
-        if (blueprintsEnabled || nativeWorkbench || magazineRecipe) {
+        if (blueprintsEnabled || nativeWorkbench || customOnly || magazineRecipe) {
             workbench = authenticatedWorkbench(player, menu);
             if (workbench == null) {
                 return Evaluation.blocked(Status.INVALID_WORKSTATION);
@@ -72,6 +77,12 @@ public final class CraftingEligibilityService {
         // charges its ingredients in doCraft. Adapter readiness and snapshot
         // capacity only constrain our optional progression policy.
         if (!blueprintsEnabled) {
+            if (customOnly) {
+                var context = preparePolicyContext(player, workbench);
+                if (context == null) return Evaluation.blocked(Status.POLICY_UNAVAILABLE);
+                if (managedWhileDisabled(context, requestedRecipeId))
+                    return evaluateNative(player, menu, context, requestedRecipeId, ProjectService.data(player).orElse(null));
+            }
             return NativeWorkbenchRecipes.currentFilterAllows(menu, requestedRecipeId)
                     ? Evaluation.permitted() : Evaluation.blocked(Status.UNKNOWN_RECIPE);
         }
@@ -100,11 +111,7 @@ public final class CraftingEligibilityService {
             if (context == null || context.identity().catalogRevision() != catalog.revision()) {
                 return Evaluation.blocked(Status.POLICY_UNAVAILABLE);
             }
-            var manager = player.server.getRecipeManager();
-            return nativeRecipes.allows(requestedRecipeId, reservedSlots(menu, catalog.blueprints().size()),
-                    id -> NativeWorkbenchRecipes.current(manager, id),
-                    id -> NativeWorkbenchRecipes.selectable(menu, manager, id))
-                    ? Evaluation.permitted() : Evaluation.blocked(Status.UNKNOWN_RECIPE);
+            return evaluateNative(player, menu, context, requestedRecipeId, ProjectService.data(player).orElse(null));
         }
         Status recipeIdentity = evaluateRecipeIdentity(
                 requestedRecipeId, canonicalRecipe, blueprintId);
@@ -158,6 +165,7 @@ public final class CraftingEligibilityService {
                 BlueprintDataManager.SERVER.catalogPublication();
         Map<ResourceLocation, BlueprintData> catalog = catalogPublication.blueprints();
         boolean blueprintsEnabled = ModConfigs.BLUEPRINT.enableBlueprints.get();
+        boolean customOnly = !blueprintsEnabled && enforceCustomOnly();
         boolean nativeWorkbench = CraftingWorkbenchTierResolver
                 .isNativeCraftingWorkbench(menu.getBlockId());
         ResearchWorkbenchContext workbench = null;
@@ -177,6 +185,25 @@ public final class CraftingEligibilityService {
             }
         }
         if (!blueprintsEnabled) {
+            if (customOnly) {
+                if (workbench == null) workbench = authenticatedWorkbench(player, menu);
+                if (workbench == null) return Snapshot.unavailable();
+                var context = preparePolicyContext(player, workbench);
+                if (context == null) return Snapshot.policyUnavailable();
+                var manager = player.server.getRecipeManager();
+                var data = ProjectService.data(player).orElse(null);
+                var ids = new TreeSet<String>();
+                for (var recipe : manager.getAllRecipesFor(com.tacz.guns.init.ModRecipe.GUN_SMITH_TABLE_CRAFTING.get())) {
+                    var id = recipe.getId();
+                    if (managedWhileDisabled(context, id)
+                            ? !evaluateNative(player, menu, context, id, data).allowed()
+                            : !NativeWorkbenchRecipes.selectable(menu, manager, id)) continue;
+                    if (id.toString().length() > PlayerProgressionLimits.MAX_RESOURCE_ID_LENGTH
+                            || ids.size() >= PlayerProgressionLimits.MAX_IDS_PER_COLLECTION) return Snapshot.policyUnavailable();
+                    ids.add(id.toString());
+                }
+                return new Snapshot(Status.ALLOWED, ids, Optional.of(context.identity().customOnly()));
+            }
             ResearchFeatureConfigSnapshot currentConfig = ModConfigs.BLUEPRINT
                     .researchFeatureSnapshot();
             CraftingWorkbenchTierResolver.Resolution resolution =
@@ -241,6 +268,8 @@ public final class CraftingEligibilityService {
                 .allowedIds(reservedSlots(menu, catalog.size()),
                         id -> NativeWorkbenchRecipes.current(manager, id),
                         id -> NativeWorkbenchRecipes.selectable(menu, manager, id));
+        if (!nativeRecipes.isEmpty() && !policyContext.research().managed().isEmpty())
+            nativeRecipes.removeIf(id -> !permissionAccess(policyContext, id, playerData).allowed());
         candidates.addAll(nativeRecipes);
         if (candidates.isEmpty()) {
             logSnapshotDiagnostics(
@@ -471,7 +500,10 @@ public final class CraftingEligibilityService {
                 && currentConfig.creativeBypassesWorkbenchTiers();
         boolean bypassGates = player.isCreative()
                 && currentConfig.creativeBypassesProgressionGates();
+        var research = BlueprintProgressionPolicyManager.INSTANCE.catalogFor(policyAccess.policy()).orElse(null);
+        if (research == null) return null;
         return new PolicyContext(
+                research,
                 policyAccess.profileCraftingPolicies(),
                 currentConfig,
                 workstation,
@@ -485,6 +517,48 @@ public final class CraftingEligibilityService {
                         workstation,
                         bypassTier,
                         bypassGates));
+    }
+
+    public static boolean enforceCustomOnly() {
+        return BlueprintResearchDataManager.INSTANCE.publication().snapshot().definitions().unlocks().values()
+                .stream().anyMatch(rule -> rule.workbench() && rule.enforceWhenDisabled());
+    }
+
+    private static boolean managedWhileDisabled(PolicyContext context, ResourceLocation id) {
+        var definition = context.research().managed().get(id);
+        return definition != null && definition.enforceWhenDisabled();
+    }
+
+    private static Evaluation evaluateNative(ServerPlayer player, GunSmithTableMenu menu,
+            PolicyContext context, ResourceLocation recipe, IPlayerRecipeData data) {
+        var manager = player.server.getRecipeManager();
+        var nativeRecipes = BlueprintDataManager.SERVER.nativeRecipes(context.identity().catalogRevision());
+        if (!nativeRecipes.allows(recipe, reservedSlots(menu, context.catalog().size()),
+                id -> NativeWorkbenchRecipes.current(manager, id),
+                id -> NativeWorkbenchRecipes.selectable(menu, manager, id))) return Evaluation.blocked(Status.UNKNOWN_RECIPE);
+        return permissionAccess(context, recipe, data);
+    }
+
+    private static Evaluation permissionAccess(PolicyContext context, ResourceLocation recipe, IPlayerRecipeData data) {
+        var rule = context.research().managed().get(recipe);
+        if (rule != null && ResearchUnlockDefinition.MELEE.equals(rule.output().provider())
+                && !BlueprintDataManager.SERVER.nativeRecipes(context.identity().catalogRevision())
+                        .currentMelee(recipe, rule.output().id())) return Evaluation.blocked(Status.UNKNOWN_RECIPE);
+        return permissionAccess(context.research(), recipe, data, context.workbench().tier().level(),
+                context.config().enforceCraftingTiers() && !context.workstation().unrestricted() && !context.bypassTier());
+    }
+
+    static Evaluation permissionAccess(ResearchCatalogPublication research, ResourceLocation recipe,
+            IPlayerRecipeData data, int tier, boolean enforceTier) {
+        var rule = research.managed().get(recipe);
+        if (rule == null) return Evaluation.permitted();
+        var binding = research.bindings().get(recipe);
+        if (binding == null || binding.unlock().type() != UnlockKey.Type.PERMISSION
+                || !binding.output().equals(rule.output())) return Evaluation.blocked(Status.UNKNOWN_RECIPE);
+        if (data == null || !binding.output().equals(data.projects().permissions().get(binding.unlock().id())))
+            return Evaluation.blocked(Status.RECIPE_NOT_LEARNED);
+        if (enforceTier && tier < rule.craftingTier()) return Evaluation.blocked(Status.WORKBENCH_TIER_REQUIRED);
+        return Evaluation.permitted();
     }
 
     private static Evaluation evaluatePolicy(
@@ -561,6 +635,7 @@ public final class CraftingEligibilityService {
     }
 
     private record PolicyContext(
+            ResearchCatalogPublication research,
             Map<ResourceLocation, ResolvedBlueprintCraftingPolicy> policies,
             ResearchFeatureConfigSnapshot config,
             CraftingWorkbenchTierResolver.Resolution workstation,
@@ -664,11 +739,16 @@ public final class CraftingEligibilityService {
                     || !blueprintsEnabled && (researchRevision != 0L
                             || automaticRevision != 0L || evidenceRevision != 0L
                             || ammoAssociationRevision != 0L
-                            || policyPublicationRevision != 0L
                             || unrestrictedWorkbench || enforceCraftingTiers
                             || bypassTier || bypassGates)) {
                 throw new IllegalArgumentException("crafting access identity is invalid");
             }
+        }
+
+        /** A nonzero publication with progression off carries a bounded positive list for opt-in restrictions. */
+        private AccessIdentity customOnly() {
+            return new AccessIdentity(catalogRevision, 0, 0, 0, 0, policyPublicationRevision, profileId,
+                    workstationId, workstationTier, false, false, false, false, false);
         }
 
         private static AccessIdentity active(

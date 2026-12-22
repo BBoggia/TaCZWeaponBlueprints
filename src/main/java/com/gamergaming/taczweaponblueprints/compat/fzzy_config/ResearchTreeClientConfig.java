@@ -52,6 +52,13 @@ public final class ResearchTreeClientConfig extends Config {
     public ValidatedBoolean showResearchPointNotifications = new ValidatedBoolean(true);
 
     public ConfigGroup treeAppearance = new ConfigGroup("treeAppearance");
+    public ValidatedBoolean showBackgroundGrid = new ValidatedBoolean(
+            ResearchTreeDisplayPolicy.DEFAULT.showBackgroundGrid());
+    public ValidatedBoolean roomySpacing = new ValidatedBoolean(false);
+    public ValidatedBoolean focusedLinks = new ValidatedBoolean(false);
+    public ValidatedBoolean scrollToPan = new ValidatedBoolean(false);
+    public ValidatedBoolean reduceMotion = new ValidatedBoolean(
+            ResearchTreeDisplayPolicy.DEFAULT.reduceMotion());
     public ValidatedEnum<TechTreeLaneMode> techTreeLanes = new ValidatedEnum<>(
             TechTreeLaneMode.BRANCHES, ValidatedEnum.WidgetType.CYCLING);
     @ConfigGroup.Pop
@@ -62,10 +69,6 @@ public final class ResearchTreeClientConfig extends Config {
 
     public ConfigGroup advancedLayout = new ConfigGroup("advancedLayout", true);
     public ValidatedBoolean showBranchLabels = new ValidatedBoolean(true);
-    public ValidatedBoolean reduceMotion = new ValidatedBoolean(
-            ResearchTreeDisplayPolicy.DEFAULT.reduceMotion());
-    public ValidatedBoolean showBackgroundGrid = new ValidatedBoolean(
-            ResearchTreeDisplayPolicy.DEFAULT.showBackgroundGrid());
     public ValidatedEnum<ResearchTreeMinimapMode> minimap = new ValidatedEnum<>(
             ResearchTreeMinimapMode.AUTOMATIC,
             ValidatedEnum.WidgetType.CYCLING);
@@ -147,11 +150,19 @@ public final class ResearchTreeClientConfig extends Config {
     }
 
     /** The choice still holds for this session when the file can't be written. */
+    public void toggleSheetOption(ValidatedBoolean field) {
+        if (field != roomySpacing && field != focusedLinks && field != scrollToPan
+                && field != reduceMotion && field != showBackgroundGrid) throw new IllegalArgumentException("Unknown option");
+        field.validateAndSet(!field.get());
+        publishPolicies();
+        saveQuietly();
+    }
+
     private void saveQuietly() {
         try {
             save();
         } catch (RuntimeException error) {
-            TaCZWeaponBlueprints.LOGGER.warn("Could not save the Tech Tree lane preference", error);
+            TaCZWeaponBlueprints.LOGGER.warn("Could not save Tech Tree preferences", error);
         }
     }
 
@@ -205,6 +216,9 @@ public final class ResearchTreeClientConfig extends Config {
     }
 
     void restoreTreeAppearanceDefaults() {
+        roomySpacing.setAndUpdate(false);
+        focusedLinks.setAndUpdate(false);
+        scrollToPan.setAndUpdate(false);
         techTreeLanes.setAndUpdate(TechTreeLaneMode.BRANCHES);
         canvasPadding.setAndUpdate(DEFAULTS.canvasPadding());
         nodeGap.setAndUpdate(DEFAULTS.nodeGap());

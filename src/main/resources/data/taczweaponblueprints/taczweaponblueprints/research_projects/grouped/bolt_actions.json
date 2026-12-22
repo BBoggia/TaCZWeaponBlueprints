@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/bolt_actions",
+  "kind": "project",
+  "display": {
+    "name": "Bolt Actions",
+    "icon": "minecraft:spyglass",
+    "description": "Study a military bolt action and a modern sporting rifle."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:precision",
+    "rank": 2
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:kar98"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:m700"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/lever_action"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 16,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 8
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 6
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

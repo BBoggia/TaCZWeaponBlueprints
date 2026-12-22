@@ -52,6 +52,8 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
 
     static final String TAG_DIRECTORY = "taczweaponblueprints/blueprint_tags";
     static final String PROFILE_DIRECTORY = "taczweaponblueprints/research_profiles";
+    static final String PROJECT_DIRECTORY = "taczweaponblueprints/research_projects";
+    static final String UNLOCK_DIRECTORY = "taczweaponblueprints/research_unlocks";
     static final String RULE_DIRECTORY = "taczweaponblueprints/research_rules";
     static final String GROUP_DIRECTORY = "taczweaponblueprints/research_tree_groups";
     static final String TECH_TREE_DIRECTORY = "taczweaponblueprints/research_tech_trees";
@@ -107,6 +109,9 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                 ResearchAutomaticPlacementProfile.CODEC,
                 "Research Tech Tree automatic-placement profile");
 
+        var definitions = new com.gamergaming.taczweaponblueprints.research.catalog.ResearchDefinitions(
+                loadDefinitions(resourceManager, PROJECT_DIRECTORY, ResearchDefinitionCodecs.PROJECT, "research project"),
+                loadDefinitions(resourceManager, UNLOCK_DIRECTORY, ResearchDefinitionCodecs.UNLOCK, "research unlock"));
         ResearchDataSnapshot data = new ResearchDataSnapshot(
                 loadDefinitions(resourceManager, RESEARCH_DATA_DIRECTORY, ResearchDataPolicy.CODEC, "Research Data policy"),
                 loadDefinitions(resourceManager, RECONSTRUCTION_DIRECTORY, AnalysisReconstructionDefinition.CODEC, "shared reconstruction"));
@@ -119,7 +124,7 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                     techTrees,
                     techTreeEntryBundles,
                     automaticPlacementProfiles).withResearchData(data,
-                            new BlueprintResearchSnapshot.Sources(profileSources, treeSources));
+                            new BlueprintResearchSnapshot.Sources(profileSources, treeSources)).withDefinitions(definitions);
             BlueprintResearchIngredientValidator.validateExactItems(
                     snapshot,
                     id -> ForgeRegistries.ITEMS.containsKey(id)
@@ -135,6 +140,7 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
         BlueprintDataManager.CatalogPublication catalog =
                 BlueprintDataManager.SERVER.catalogPublication();
         var config = progressionConfig();
+        if (resourceManager != null) prepared = com.gamergaming.taczweaponblueprints.research.designer.server.DesignerDeployment.reload(prepared);
         applySnapshot(prepared, catalog, config.activeProfileId(), config.domainSettings(),
                 id -> !ForgeRegistries.ITEMS.tags().getTag(TagKey.create(Registries.ITEM, id)).isEmpty());
     }
@@ -377,6 +383,12 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
                     publication.revision(),
                     BlueprintDataManager.SERVER.catalogRevision());
         }
+    }
+
+    public void publishWorldTree(BlueprintResearchSnapshot snapshot) {
+        BlueprintResearchIngredientValidator.validateExactItems(snapshot,
+                id -> ForgeRegistries.ITEMS.containsKey(id) && ForgeRegistries.ITEMS.getValue(id) != Items.AIR);
+        apply(snapshot, null, net.minecraft.util.profiling.InactiveProfiler.INSTANCE);
     }
 
     /** Republish the last committed resource snapshot after an aborted reload. */
@@ -748,7 +760,9 @@ public final class BlueprintResearchDataManager extends SimplePreparableReloadLi
             Codec<T> codec,
             String typeName) {
         try (Reader reader = resource.openAsReader()) {
-            JsonElement json = parseBoundedJson(reader, codec == ResearchDataPolicy.CODEC || codec == AnalysisReconstructionDefinition.CODEC);
+            JsonElement json = parseBoundedJson(reader, codec == ResearchDataPolicy.CODEC
+                    || codec == AnalysisReconstructionDefinition.CODEC || codec == ResearchDefinitionCodecs.PROJECT
+                    || codec == ResearchDefinitionCodecs.UNLOCK);
             DataResult<T> result = codec.parse(JsonOps.INSTANCE, json);
             return result.result().orElseThrow(() -> new IllegalStateException(
                     "Invalid blueprint " + typeName + " " + resourceId + " from pack "

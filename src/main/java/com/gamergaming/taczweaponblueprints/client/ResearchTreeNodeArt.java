@@ -19,6 +19,8 @@ final class ResearchTreeNodeArt {
     record Art(ResourceLocation texture, int width, int height, int left, int top, int cropWidth, int cropHeight) { }
     private static final ResearchTreeArtPreparation PREPARATION = new ResearchTreeArtPreparation(64);
     private final Map<ResourceLocation, java.util.concurrent.Future<Optional<Art>>> textures = new HashMap<>();
+    private final Map<ResourceLocation, Optional<Art>> rewards = new HashMap<>();
+    private final Map<ResourceLocation, Optional<ResourceLocation>> rewardBindings = new HashMap<>();
     private final Map<ResourceLocation, Optional<Art>> nodes = new HashMap<>();
     private final Map<ResourceLocation, Optional<ResourceLocation>> bindings = new HashMap<>();
     private final Map<ResourceLocation, net.minecraft.world.item.ItemStack> fallbackItems = new HashMap<>();
@@ -33,7 +35,7 @@ final class ResearchTreeNodeArt {
 
     static void reloaded() { PREPARATION.invalidate(); }
     static long reloadGeneration() { return PREPARATION.generation(); }
-    void clearPresentation() { nodes.clear(); bindings.clear(); fallbackItems.clear(); }
+    void clearPresentation() { nodes.clear(); bindings.clear(); rewards.clear(); rewardBindings.clear(); fallbackItems.clear(); }
 
     void prepare(ResearchTechTreeProjection projection) {
         prepare(projection.domain(), projection.graph());
@@ -101,11 +103,35 @@ final class ResearchTreeNodeArt {
 
     void render(GuiGraphics g, ResearchTreeGraph.Node node, ResearchTreeScene.Bounds box) {
         if (!node.visibility().revealsIcon()) return;
-        // Resolve pack bindings/resources on the render thread. Only bounded PNG reading
-        // and crop calculation run in the worker; pending nodes use the existing fallback.
-        var art = nodes.get(node.blueprintId());
+        if (!renderTexture(g,node.blueprintId(),bindings,nodes,box)) {
+            renderItem(g, fallbackItems.computeIfAbsent(node.blueprintId(),
+                    id -> BlueprintItem.createBlueprint(id.toString())), box);
+        }
+    }
+
+    /** A disclosed reward can have no corresponding individual node or slot binding. */
+    boolean renderReward(GuiGraphics g, ResourceLocation id, ResearchTreeScene.Bounds box) {
+        rewardBindings.computeIfAbsent(id,key -> {
+            try {
+                var gun = TimelessAPI.getClientGunIndex(key).map(index -> index.getDefaultDisplay())
+                        .map(display -> display.getSlotTexture());
+                if (gun.isPresent()) return gun;
+                var ammo = TimelessAPI.getClientAmmoIndex(key).map(index -> index.getSlotTextureLocation());
+                return ammo.isPresent() ? ammo : TimelessAPI.getClientAttachmentIndex(key).map(index -> index.getSlotTexture());
+            } catch (RuntimeException unavailable) {
+                return Optional.empty();
+            }
+        });
+        return renderTexture(g,id,rewardBindings,rewards,box);
+    }
+
+    private boolean renderTexture(GuiGraphics g, ResourceLocation id,
+            Map<ResourceLocation, Optional<ResourceLocation>> source, Map<ResourceLocation, Optional<Art>> cache,
+            ResearchTreeScene.Bounds box) {
+        // Only bounded PNG reading and crop calculation run in the worker.
+        var art = cache.get(id);
         if (art == null) {
-            var texture = bindings.getOrDefault(node.blueprintId(), Optional.empty());
+            var texture = source.getOrDefault(id, Optional.empty());
             if (texture.isEmpty()) art = Optional.empty();
             else {
                 var key = texture.orElseThrow();
@@ -126,7 +152,7 @@ final class ResearchTreeNodeArt {
                     }
                 }
             }
-            if (art != null) nodes.put(node.blueprintId(), art);
+            if (art != null) cache.put(id, art);
         }
         if (art == null) art = Optional.empty();
         if (art.isPresent()) {
@@ -134,13 +160,19 @@ final class ResearchTreeNodeArt {
             var fit = ResearchTreeSceneView.fitArt(a.cropWidth(), a.cropHeight(), box);
             g.blit(a.texture(), (int) fit.x(), (int) fit.y(), Math.max(1, (int) fit.width()), Math.max(1, (int) fit.height()),
                     (float) a.left(), (float) a.top(), a.cropWidth(), a.cropHeight(), a.width(), a.height());
-        } else {
-            g.pose().pushPose();
-            var fit = ResearchTreeSceneView.fitArt(16, 16, box);
-            g.pose().translate(fit.x(), fit.y(), 0); g.pose().scale((float) fit.width() / 16, (float) fit.height() / 16, 1);
-            g.renderItem(fallbackItems.computeIfAbsent(node.blueprintId(), id -> BlueprintItem.createBlueprint(id.toString())), 0, 0);
-            g.flush(); g.pose().popPose();
+            return true;
         }
+        return false;
+    }
+
+    static void renderItem(GuiGraphics g, net.minecraft.world.item.ItemStack item, ResearchTreeScene.Bounds box) {
+        var fit = ResearchTreeSceneView.fitArt(16,16,box);
+        g.pose().pushPose();
+        g.pose().translate(fit.x(), fit.y(), 0);
+        g.pose().scale((float) fit.width()/16, (float) fit.height()/16, 1);
+        g.renderItem(item,0,0);
+        g.flush();
+        g.pose().popPose();
     }
 
     long resolved() { return nodes.values().stream().filter(Optional::isPresent).count(); }

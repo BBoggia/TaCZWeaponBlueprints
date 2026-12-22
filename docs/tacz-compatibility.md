@@ -2,7 +2,7 @@
 
 ## Forge 1.20.1 target
 
-Version 1.3.14 uses the official TaCZ 1.2.0-hotfix for Minecraft 1.20.1
+Version 1.4.0 uses the official TaCZ 1.2.0-hotfix for Minecraft 1.20.1
 Forge, Modrinth file `4yAbMXbz`. The required TaCZ range remains `[1.2.0,)`.
 [Official Forge hotfix and release notes](https://modrinth.com/mod/timeless-and-classics-zero/version/4yAbMXbz)
 
@@ -12,7 +12,7 @@ crafting use the same hooks with either TaCZ file.
 
 ## Workbench recipes
 
-The 1.3.14 checks used Forge 47.3.0 on the dedicated server and 47.4.10 on clients, using Java 17.
+The 1.4.0 checks used Forge 47.3.0 on the dedicated server and 47.4.10 on clients, using Java 17.
 A pack can supply a native equipment recipe with no blueprint entry. It can
 appear when the workstation supports its tab and the recipe passes its filters.
 Recipes for managed items still require the corresponding access. A missing,

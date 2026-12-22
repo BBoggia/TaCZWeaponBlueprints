@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "workshop:compact",
+  "kind": "project",
+  "display": {
+    "name": "Compact Training",
+    "icon": "minecraft:book"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "workshop:training",
+    "rank": 2
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:hk_mp5a5"
+    }
+  ],
+  "cost": {
+    "points": 8,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 4
+      }
+    ]
+  },
+  "acquisition": "research_only",
+  "requirements": [
+    [
+      {
+        "type": "gate",
+        "id": "workshop:exam"
+      }
+    ]
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "provider": "lrtactical:melee",
+  "output": "lrtactical:dagger",
+  "recipes": [
+    "lrtactical:melee/dagger"
+  ],
+  "optional": true
+}

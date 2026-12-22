@@ -76,20 +76,20 @@ class NativeWorkbenchRecipesTest {
         var builder = new NativeWorkbenchRecipes.Builder();
         for (String namespace : List.of("tacz", "taczweaponblueprints", "taczmagazines")) {
             var reserved = id(namespace + ":helmet");
-            assertFalse(builder.capture(reserved, helmet(reserved)));
+            assertFalse(builder.stage(reserved, helmet(reserved)));
         }
         var longId = id("fixture:" + "x".repeat(PlayerProgressionLimits.MAX_RESOURCE_ID_LENGTH));
-        assertFalse(builder.capture(longId, helmet(longId)));
-        assertFalse(builder.capture(HELMET, null));
-        assertFalse(builder.capture(HELMET, recipe(HELMET, ItemStack.EMPTY, TAB)));
-        assertFalse(builder.capture(HELMET, recipe(HELMET, new ItemStack(Items.PAPER), TaCZMagazinesAdapter.MAGAZINE_TAB)));
+        assertFalse(builder.stage(longId, helmet(longId)));
+        assertFalse(builder.stage(HELMET, null));
+        assertFalse(builder.stage(HELMET, recipe(HELMET, ItemStack.EMPTY, TAB)));
+        assertFalse(builder.stage(HELMET, recipe(HELMET, new ItemStack(Items.PAPER), TaCZMagazinesAdapter.MAGAZINE_TAB)));
         var invalid = helmet(HELMET);
         invalid.getInputs().clear();
-        assertFalse(builder.capture(HELMET, invalid));
+        assertFalse(builder.stage(HELMET, invalid));
         invalid.getInputs().add(new GunSmithTableIngredient(Ingredient.EMPTY, 2));
-        assertFalse(builder.capture(HELMET, invalid));
+        assertFalse(builder.stage(HELMET, invalid));
         invalid.getInputs().set(0, new GunSmithTableIngredient(Ingredient.of(Items.DIAMOND), 0));
-        assertFalse(builder.capture(HELMET, invalid));
+        assertFalse(builder.stage(HELMET, invalid));
         assertSame(NativeWorkbenchRecipes.EMPTY, builder.build());
     }
 
@@ -98,9 +98,9 @@ class NativeWorkbenchRecipesTest {
         int limit = PlayerProgressionLimits.MAX_IDS_PER_COLLECTION;
         var recipes = Map.of(HELMET, helmet(HELMET), OTHER, helmet(OTHER));
         var builder = new NativeWorkbenchRecipes.Builder();
-        assertTrue(builder.capture(HELMET, recipes.get(HELMET)));
-        assertFalse(builder.capture(HELMET, helmet(HELMET)));
-        assertTrue(builder.capture(OTHER, recipes.get(OTHER)));
+        assertTrue(builder.stage(HELMET, recipes.get(HELMET)));
+        assertFalse(builder.stage(HELMET, helmet(HELMET)));
+        assertTrue(builder.stage(OTHER, recipes.get(OTHER)));
         var index = builder.build();
         assertEquals(recipes.keySet(), index.allowedIds(limit - 2, recipes::get, key -> true));
         assertEquals(Set.of(HELMET), index.allowedIds(limit - 1, recipes::get, key -> true));
@@ -114,7 +114,7 @@ class NativeWorkbenchRecipesTest {
     void failingFilterCannotGrantAccessOrHideUnrelatedRecipes() {
         var recipes = Map.of(HELMET, helmet(HELMET), OTHER, helmet(OTHER));
         var builder = new NativeWorkbenchRecipes.Builder();
-        recipes.forEach(builder::capture);
+        recipes.forEach(builder::stage);
         var index = builder.build();
         assertEquals(Set.of(HELMET), index.allowedIds(0, recipes::get, key -> {
             if (key.equals(OTHER)) throw new IllegalArgumentException("bad filter");
@@ -124,8 +124,31 @@ class NativeWorkbenchRecipesTest {
 
     private static NativeWorkbenchRecipes capture(GunSmithTableRecipe recipe) {
         var builder = new NativeWorkbenchRecipes.Builder();
-        assertTrue(builder.capture(HELMET, recipe));
+        assertTrue(builder.stage(HELMET, recipe));
         return builder.build();
+    }
+
+    @Test
+    void explicitVariantsNeverUseNamesOrTheSharedItemAsKnowledge() {
+        var first = variant("first");
+        var second = variant("second");
+        var plain = NativeWorkbenchRecipes.identify(new ItemStack(Items.COMPASS)).orElseThrow();
+        var left = NativeWorkbenchRecipes.identify(first).orElseThrow();
+        var right = NativeWorkbenchRecipes.identify(second).orElseThrow();
+        assertEquals(id("minecraft:compass/first"), left.id());
+        assertNotEquals(left, right);
+        assertNotEquals(left, plain);
+        assertTrue(NativeWorkbenchRecipes.identify(variant("Not a valid ID")).isEmpty());
+        var live = recipe(HELMET, first, TAB);
+        var evidence = capture(live);
+        assertTrue(evidence.allows(HELMET, 0, key -> live, key -> true));
+        assertFalse(evidence.allows(HELMET, 0, key -> recipe(HELMET, second, TAB), key -> true));
+    }
+
+    private static ItemStack variant(String value) {
+        var stack = new ItemStack(Items.COMPASS);
+        stack.getOrCreateTag().putString("ResearchVariant", value);
+        return stack;
     }
 
     private static GunSmithTableRecipe helmet(ResourceLocation id) {

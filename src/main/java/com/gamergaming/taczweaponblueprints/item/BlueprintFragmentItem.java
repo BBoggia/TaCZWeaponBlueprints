@@ -176,9 +176,11 @@ public final class BlueprintFragmentItem extends Item {
             tooltip.add(Component.translatable(
                     "item.taczweaponblueprints.blueprint_fragment.tooltip.unknown"));
         } else {
-            tooltip.add(Component.translatable(
-                    "item.taczweaponblueprints.blueprint_fragment.tooltip.target",
-                    displayName(data)));
+            if (stack.hasCustomHoverName()) {
+                tooltip.add(Component.translatable(
+                        "item.taczweaponblueprints.blueprint_fragment.tooltip.target",
+                        displayName(data)));
+            }
             var reward = identity(stack).flatMap(Identity::analysisClass);
             if (reward.isPresent()) {
                 tooltip.add(Component.translatable("item.taczweaponblueprints.blueprint_fragment.tooltip.analysis"));

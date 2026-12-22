@@ -36,11 +36,11 @@ def removeStaleModArchives = tasks.register('removeStaleModArchives') {
 // Deliberate changes must update runtime constants, release gates, and
 // migration documentation together.
 def certifiedAutomaticPlacementVersion = 'tacz-gun-placement-v13'
-def certifiedResearchTreeProtocol = '71'
+def certifiedResearchTreeProtocol = '78'
 def certifiedResearchTreeSceneLayout = 'branches-v2'
 def certifiedResearchTreeProtocolNumber = certifiedResearchTreeProtocol as int
 def certifiedResearchCatalogExportFormat = 22
-def certifiedPlayerDataVersion = 5
+def certifiedPlayerDataVersion = 6
 def certifiedClientSettingsVersion = 3
 def certifiedAutomaticPrerequisiteStrategy = 'grouped_routes_v1'
 def certifiedAutomaticScoringModel = 'capability_v3'
@@ -3537,9 +3537,11 @@ tasks.register('verifyReleaseArtifact') {
                 it.startsWith('data/taczweaponblueprints/taczweaponblueprints/research_profiles/')
                         && it.endsWith('.json')
             }
-            if (researchProfileFiles.size() != 1) {
+            def classicProfile = researchProfileFiles.find { it.endsWith('/duplicate_recovery.json') }
+            def groupedProfile = researchProfileFiles.find { it.endsWith('/grouped.json') }
+            if (researchProfileFiles.size() != 2 || !classicProfile || !groupedProfile) {
                 throw new GradleException(
-                        "Expected one built-in research profile, found ${researchProfileFiles.size()}")
+                        "Expected Classic and Grouped research profiles, found ${researchProfileFiles.size()}")
             }
             def researchRuleFiles = names.findAll {
                 it.startsWith('data/taczweaponblueprints/taczweaponblueprints/research_rules/default_tree/')
@@ -3933,7 +3935,12 @@ tasks.register('verifyReleaseArtifact') {
                 throw new GradleException(
                         "Packaged Research Tech Tree kind fallbacks are incomplete or misrouted: ${fallbackDomainByKind}")
             }
-            def profile = parsePackagedJson(researchProfileFiles.first())
+            def grouped = parsePackagedJson(groupedProfile)
+            if (grouped['tree_enabled'] != true || grouped['visibility'] != 'full'
+                    || names.count { it.startsWith('data/taczweaponblueprints/taczweaponblueprints/research_projects/grouped/') && it.endsWith('.json') } != 16) {
+                throw new GradleException("Missing or incomplete Grouped research content")
+            }
+            def profile = parsePackagedJson(classicProfile)
             def progression = profile['progression']
             def crafting = profile['crafting']
             if (profile['format'] != 5
@@ -4473,11 +4480,11 @@ tasks.register('verifyReleaseArtifact') {
                     'gui.taczweaponblueprints.journal.points.compact',
                     'gui.taczweaponblueprints.journal.onboarding.help',
                     'gui.taczweaponblueprints.journal.onboarding.title',
-                    'gui.taczweaponblueprints.journal.onboarding.intro',
-                    'gui.taczweaponblueprints.journal.onboarding.step.journal',
+                    'gui.taczweaponblueprints.journal.onboarding.step.bind',
+                    'gui.taczweaponblueprints.journal.onboarding.step.portable',
                     'gui.taczweaponblueprints.journal.onboarding.step.points',
                     'gui.taczweaponblueprints.journal.onboarding.step.bench',
-                    'gui.taczweaponblueprints.journal.onboarding.step.research',
+                    'gui.taczweaponblueprints.journal.onboarding.step.research_off',
                     'gui.taczweaponblueprints.journal.onboarding.step.analyzer',
                     'gui.taczweaponblueprints.journal.onboarding.earning_title',
                     'gui.taczweaponblueprints.journal.onboarding.earning',
@@ -4528,6 +4535,7 @@ tasks.register('verifyReleaseArtifact') {
                 jsonParser.parse(stream, 'UTF-8')
             }
             def expectedCommonMixins = [
+                    'GridClickMixin', 'InventoryMenuGridMixin', 'CraftingMenuGridMixin',
                     'VillagerStockMixin', 'AbstractVillagerStockMixin', 'MerchantOffersStockMixin', 'VillagerMerchantOfferMixin',
                     'VillagerMerchantMenuMixin', 'VillagerProfessionAcquisitionMixin', 'VillagerServerReloadMixin',
                     'IGunSmithTableRecipeAccessor',

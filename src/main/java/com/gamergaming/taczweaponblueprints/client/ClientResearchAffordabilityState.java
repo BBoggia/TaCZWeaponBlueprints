@@ -34,6 +34,18 @@ public final class ClientResearchAffordabilityState {
     private ClientResearchAffordabilityState() {
     }
 
+    /** The live sheet supplies a bounded viewport. The optional legacy filter still owns its full sweep. */
+    static synchronized void setFocused(boolean active, ResearchTreeGraph graph, long generation) {
+        if (!active) {
+            if (enabled) setEnabled(false, graph, generation);
+            return;
+        }
+        if (!enabled || publicationGraph != graph || publicationGeneration != generation) {
+            enabled = true;
+            resetSweep(graph, generation, List.of());
+        }
+    }
+
     public static synchronized void setEnabled(
             boolean nextEnabled,
             ResearchTreeGraph graph,
@@ -86,6 +98,19 @@ public final class ClientResearchAffordabilityState {
                     : publicTargets(graph);
             resetSweep(graph, generation, nextTargets);
         }
+    }
+
+    /** Keep accepted evidence. Never enqueue the rest of the catalog just because this viewport settled. */
+    static synchronized void focus(List<ResourceLocation> visible) {
+        if (!enabled || pending != null) return;
+        var requested = new java.util.LinkedHashSet<>(results.keySet());
+        requested.addAll(visible);
+        var next = List.copyOf(requested);
+        if (targets.equals(next)) return;
+        targets = next;
+        nextTargetIndex = results.size();
+        batchFailures = timeoutRetries = 0;
+        refreshSnapshot();
     }
 
     public static synchronized Optional<Request> beginNext(

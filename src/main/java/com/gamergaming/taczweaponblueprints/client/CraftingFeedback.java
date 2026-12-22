@@ -11,6 +11,14 @@ public enum CraftingFeedback {
     public String reasonKey() { return key; }
     public String adviceKey() { return key + ".hint"; }
 
+    public boolean showAdvice() {
+        return switch (this) {
+            case CHECKING_ACCESS, CHECK_TIMED_OUT, NOT_LEARNED, WORKBENCH_TIER_REQUIRED,
+                    PROGRESSION_GATE_REQUIRED, FILTERS -> false;
+            default -> true;
+        };
+    }
+
     public static boolean filtersActive(String query, java.util.Set<String> selected,
             java.util.Set<String> namespaces) {
         return !query.isBlank() || !selected.containsAll(namespaces);

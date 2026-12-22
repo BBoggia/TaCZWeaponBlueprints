@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "profile": "example:classic",
+  "id": "example:navigation",
+  "kind": "individual",
+  "display": {
+    "name": "Navigation",
+    "icon": "minecraft:paper"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "example:basics",
+    "rank": 0
+  },
+  "grants": [
+    {
+      "type": "permission",
+      "id": "example:navigation"
+    }
+  ],
+  "requirements": [],
+  "cost": {
+    "points": 7
+  }
+}

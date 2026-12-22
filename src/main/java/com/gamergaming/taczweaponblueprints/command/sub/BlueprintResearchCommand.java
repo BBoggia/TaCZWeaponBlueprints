@@ -47,6 +47,10 @@ import com.mojang.brigadier.context.CommandContext;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectService;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectProgress;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchNodeId;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -62,6 +66,10 @@ public final class BlueprintResearchCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> get() {
         return Commands.literal("research")
+                .then(Commands.literal("project").requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("node", ResourceLocationArgument.id())
+                                        .executes(BlueprintResearchCommand::inspectProject))))
                 .then(Commands.literal("status").executes(BlueprintResearchCommand::status)
                         .then(Commands.argument("profile", ResourceLocationArgument.id())
                                 .executes(ctx -> activation(ctx.getSource(), ResourceLocationArgument.getId(ctx, "profile"), null))))
@@ -74,6 +82,28 @@ public final class BlueprintResearchCommand {
                         .then(Commands.argument(BLUEPRINT_ARGUMENT, ResourceLocationArgument.id())
                                 .executes(BlueprintResearchCommand::inspect)))
                 .then(Commands.literal("export").executes(BlueprintResearchCommand::exportCatalog));
+    }
+
+    private static int inspectProject(CommandContext<CommandSourceStack> context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var catalog = ProgressionPolicyAccessService.currentResearchCatalog().orElse(null);
+        var data = ProjectService.data(EntityArgument.getPlayer(context, "player")).orElse(null);
+        var id = ResourceLocationArgument.getId(context, "node");
+        if (catalog == null || data == null || catalog.active().isEmpty()) {
+            context.getSource().sendFailure(Component.literal("Research data is unavailable."));
+            return 0;
+        }
+        var node = catalog.active().get().nodes().get(new ResearchNodeId(catalog.activeProfile(), id));
+        if (node == null) {
+            context.getSource().sendFailure(Component.literal("Unknown node in " + catalog.activeProfile()));
+            return 0;
+        }
+        var progress = new ProjectProgress(catalog, data);
+        var state = progress.state(node);
+        context.getSource().sendSuccess(() -> Component.literal(id + " · " + state.status()
+                + " · Learn through research " + state.missing() + " · Learn independently " + state.external()
+                + " · Requirements met " + progress.requirementsMet(node, true)), false);
+        return 1;
     }
 
     private static int status(CommandContext<CommandSourceStack> context) {

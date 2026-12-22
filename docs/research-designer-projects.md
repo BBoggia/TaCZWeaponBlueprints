@@ -1,12 +1,24 @@
 # Research Designer project contract
 
-Audience: developers implementing the Research Designer and pack-author tools.
+The **Projects** tools here belong to the Research Designer. Players see
+individual blueprints and projects together on the Research Bench.
+Use **Test** to simulate your draft, then export and install the pack in a
+test world and select its profile. Compare the live rewards, costs and
+requirements with the draft using the same starting knowledge. Search for
+a member by name to check that it opens the intended project.
 
-Status: the version-1 project reader, editing session, undo/redo, local storage,
-operator capture, and explicit custom-tree conversion are implemented. The
-detached compiler is described in [compilation](research-designer-compilation.md).
-The native workspace and publishing UI remain future work. Tracked fixtures
-exercise storage, capture/conversion, compilation and existing research loaders.
+The Designer reads both editable formats. Use **Projects → Upgrade a copy**
+to give a version 1 document a new local UUID and a version 2 draft. The
+original file and recovery history remain separate. The copy keeps the same
+datapack namespace and profile ID. Install only one export for those IDs.
+
+Version 2 adds a required `draft.projects` array alongside the original
+`nodes`, `profile` and `tree` fields. Each element is a
+[research node definition](research-projects.md). The stored node ID survives
+display edits, export and capture. The compiler emits a separate resource path
+derived from the node ID. An operator capture includes definitions for the
+selected profile and its referenced permissions. Conversion rewrites the
+profile reference and keeps the original node IDs and typed dependencies.
 
 The Research Designer uses three different artifacts: an editable project, a
 captured game context, and a compiled datapack. A catalog export is evidence

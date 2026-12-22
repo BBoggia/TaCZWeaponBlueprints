@@ -16,7 +16,36 @@ final class ResearchPurchaseConfirmation {
     }
     private final ResearchTreeHoldActivationController hold = new ResearchTreeHoldActivationController();
     private Intent intent;
+    private java.util.UUID token;
     private boolean pressed, byKey;
+    private int downKeys, activationKey;
+
+    int activationKey() { return activationKey; }
+
+    // Keep the physical press separate from the offer. A new quote, a retry or a change
+    // of focus must never turn keyboard repeat into fresh permission to spend.
+    boolean keyPressed(int key) {
+        // A shortcut or another activation key ends this hold, even before focus moves.
+        if (pressed && byKey && key != activationKey) cancel();
+        int bit = keyBit(key);
+        if (bit == 0) return true;
+        boolean first = downKeys == 0;
+        if (first) activationKey = key;
+        downKeys |= bit;
+        return first;
+    }
+
+    void keyReleased(int key) { downKeys &= ~keyBit(key); }
+
+    private static int keyBit(int key) {
+        return switch (key) {
+            case 257 -> 1; // Enter
+            case 335 -> 2; // keypad Enter
+            case 32 -> 4;  // focused button activation
+            default -> 0;
+        };
+    }
+
 
     void begin(ResearchSelectionPreview preview, boolean byKey, long now, int duration) {
         if (pressed) return;
@@ -32,7 +61,18 @@ final class ResearchPurchaseConfirmation {
                 ? Optional.of(intent) : Optional.empty();
     }
     void validate(ResearchSelectionPreview preview) { if (intent != null && !intent.matches(preview)) cancel(); }
-    void cancel() { intent = null; hold.cancel(); }
+    void beginToken(ResourceLocation target, java.util.UUID consent, boolean keyboard, long now, int duration) {
+        if (pressed || consent.equals(com.gamergaming.taczweaponblueprints.network.ProjectQuery.NONE)) return;
+        pressed = true;
+        byKey = keyboard;
+        token = consent;
+        hold.begin(target,now,duration);
+    }
+    boolean advanceToken(java.util.UUID consent, long now) {
+        if (token == null || !token.equals(consent)) { cancel(); return false; }
+        return hold.advance(now) == ResearchTreeHoldActivationController.Outcome.ACTIVATE;
+    }
+    void cancel() { token = null; intent = null; hold.cancel(); }
     void release() { cancel(); pressed = false; }
     boolean pressed() { return pressed; }
     boolean byKey() { return byKey; }

@@ -26,6 +26,12 @@ import com.gamergaming.taczweaponblueprints.client.ResearchTechTreeLayoutPolicy;
 import com.gamergaming.taczweaponblueprints.client.ResearchTechTreeProjectionBuilder;
 import com.gamergaming.taczweaponblueprints.client.ResearchTechTreeProjectionCatalog;
 import com.gamergaming.taczweaponblueprints.compat.fzzy_config.BlueprintConfig;
+import com.gamergaming.taczweaponblueprints.research.catalog.GroupedProfile;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchDefinitions;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchNodeDefinition;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogCompiler;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogInputs;
+import com.gamergaming.taczweaponblueprints.research.catalog.UnlockKey;
 import com.gamergaming.taczweaponblueprints.item.BlueprintData;
 import com.gamergaming.taczweaponblueprints.item.BlueprintKind;
 import com.gamergaming.taczweaponblueprints.capabilities.PlayerRecipeData;
@@ -355,6 +361,104 @@ class DefaultTaCZResearchTreeTest {
         var presentation = exportRoot.getAsJsonObject("tech_tree_presentation");
         assertEquals("dynamic", presentation.get("band_mode").getAsString());
         assertEquals(3, presentation.get("ranks_per_band").getAsInt());
+    }
+
+    @Test
+    void groupedKeepsClassicOwnershipAndDegradesOnlyTheAffectedBranch() throws Exception {
+        var research = packagedSnapshot(true);
+        var catalog = completePinnedCatalog();
+        // The 1.1.8 fixture predates the final two rifle projects.
+        assertEquals(14, GroupedProfile.supported(research.definitions(), catalog,
+                ignored -> false, ignored -> false, false).size());
+        for (var gun : ids("ak74m", "ak12", "mk18", "urgi")) catalog.put(gun, data(gun));
+        var manager = com.gamergaming.taczweaponblueprints.research.tree.automatic.tacz
+                .AutomaticWeaponPlacementCandidateManager.INSTANCE;
+        try {
+            assertTrue(manager.rebuild(research, 1, catalog, 1, packagedCapabilityEvidence(1)));
+            var automatic = manager.publication();
+            var tiers = BlueprintProgressionPolicyResolver.resolve(research, catalog, 1, 1,
+                    automatic.snapshotsByTree(), new BlueprintConfig().researchFeatureSnapshot());
+            var inputs = new ResearchCatalogInputs(config(), Map.of(), Map.of(), ignored -> false, ignored -> false);
+            var publication = ResearchCatalogCompiler.compile(1, research, catalog, tiers, automatic, inputs,
+                    java.util.Optional.empty());
+            var classic = publication.active().orElseThrow();
+            var grouped = publication.profiles().get(GroupedProfile.ID);
+            assertFalse(research.hasProjects(PROFILE_ID));
+            assertTrue(research.hasProjects(GroupedProfile.ID));
+            assertEquals(classic.owners().keySet(), grouped.owners().keySet());
+            assertEquals(16, grouped.nodes().values().stream().filter(n -> n.definition().isPresent()).count());
+            var partial = new LinkedHashMap<>(catalog);
+            partial.remove(ResourceLocation.tryParse("tacz:m9a4"));
+            var supported = GroupedProfile.supported(research.definitions(), partial, inputs.blocked(), inputs.exempt(), false);
+            assertEquals(supported, GroupedProfile.supported(research.definitions(), catalog,
+                    "tacz:m9a4"::equals, inputs.exempt(), false));
+            assertEquals(supported, GroupedProfile.supported(research.definitions(), catalog,
+                    inputs.blocked(), id("tacz:m9a4")::equals, false));
+            assertEquals(13, supported.size());
+            assertTrue(supported.containsKey(ResourceLocation.tryParse("taczweaponblueprints:grouped/long_range")));
+            assertFalse(supported.containsKey(ResourceLocation.tryParse("taczweaponblueprints:grouped/heavy_handguns")));
+        } finally {
+            manager.clear();
+        }
+    }
+
+    @Test
+    void compiledClassicCatalogPreservesTheShippedTreeAndIndependentSelectorTargets() throws Exception {
+        var research = packagedSnapshot();
+        var catalog = completePinnedCatalog();
+        var manager = com.gamergaming.taczweaponblueprints.research.tree.automatic.tacz
+                .AutomaticWeaponPlacementCandidateManager.INSTANCE;
+        try {
+            assertTrue(manager.rebuild(research, 1, catalog, 1, packagedCapabilityEvidence(1)));
+            var automatic = manager.publication();
+            var tiers = BlueprintProgressionPolicyResolver.resolve(research, catalog, 1, 1,
+                    automatic.snapshotsByTree(), new BlueprintConfig().researchFeatureSnapshot());
+            for (boolean earlier : List.of(true, false)) {
+                var settings = config().withEarlierResearch(earlier);
+                var inputs = new ResearchCatalogInputs(settings, Map.of(), Map.of(), ignored -> false, ignored -> false);
+                var publication = ResearchCatalogCompiler.compile(1, research, catalog, tiers, automatic, inputs,
+                        java.util.Optional.empty());
+                var profile = publication.active().orElseThrow();
+                assertEquals(catalog.size(), profile.nodes().size());
+                assertEquals(catalog.size(), profile.owners().size());
+                assertEquals(research.authoredBranches(TECH_TREE_ID), profile.branches());
+                var original = ResearchTreeBuilder.buildPublication(catalog, research, settings, new PlayerRecipeData(),
+                        ignored -> false, automatic.snapshotsByTree().get(TECH_TREE_ID),
+                        automatic.prerequisitePlansByProfile().get(PROFILE_ID)).graph();
+                var visible = profile.nodes().values().stream().filter(n -> n.classic().orElseThrow().treeEnabled()
+                        && n.visibility().appearsInTree()).toList();
+                assertEquals(original.nodes().size(), visible.size());
+                var publicIds = new LinkedHashMap<ResourceLocation, ResourceLocation>();
+                for (int i = 0; i < visible.size(); i++) {
+                    var before = original.nodes().get(i);
+                    var node = visible.get(i);
+                    var id = node.identity().id();
+                    var classic = node.classic().orElseThrow();
+                    assertEquals(before.visibility(), node.visibility(), id.toString());
+                    if (node.visibility().revealsIdentity()) assertEquals(before.blueprintId(), id);
+                    publicIds.put(id, before.blueprintId());
+                    assertEquals(List.of(UnlockKey.blueprint(id)), node.grants());
+                    assertEquals(node.identity(), profile.owners().get(UnlockKey.blueprint(id)));
+                    assertTrue(publication.bindings().get(catalog.get(id).getRecipeId()).canonical());
+                    if (node.visibility().revealsResearchSummary() && classic.researchEnabled()) {
+                        assertEquals(before.pointCost(), node.cost().points(), id.toString());
+                        assertEquals(before.ingredientTypeCount(), node.cost().ingredients().size());
+                    }
+                }
+                var edges = new LinkedHashSet<ResearchTreeGraph.Edge>();
+                for (var node : visible) {
+                    if (!node.classic().orElseThrow().researchEnabled()) continue;
+                    for (var group : profile.purchaseRequirements(node.identity())) for (var ref : group) {
+                        if (publicIds.containsKey(ref.id())) {
+                            edges.add(new ResearchTreeGraph.Edge(publicIds.get(ref.id()), publicIds.get(node.identity().id())));
+                        }
+                    }
+                }
+                assertEquals(Set.copyOf(original.edges()), edges);
+            }
+        } finally {
+            manager.clear();
+        }
     }
 
     @Test
@@ -1458,6 +1562,10 @@ class DefaultTaCZResearchTreeTest {
     }
 
     private static BlueprintResearchSnapshot packagedSnapshot() throws Exception {
+        return packagedSnapshot(false);
+    }
+
+    private static BlueprintResearchSnapshot packagedSnapshot(boolean grouped) throws Exception {
         BlueprintResearchProfile profile;
         try (var stream = DefaultTaCZResearchTreeTest.class.getClassLoader().getResourceAsStream(
                 "data/taczweaponblueprints/taczweaponblueprints/research_profiles/duplicate_recovery.json")) {
@@ -1473,6 +1581,7 @@ class DefaultTaCZResearchTreeTest {
                 "src/main/resources/data/taczweaponblueprints/taczweaponblueprints/research_rules");
         try (Stream<Path> paths = Files.walk(root)) {
             paths.filter(path -> path.toString().endsWith(".json"))
+                    .filter(path -> grouped || !path.startsWith(root.resolve("grouped")))
                     .sorted()
                     .forEach(path -> rules.put(ruleId(root, path), parseRule(path)));
         }
@@ -1514,14 +1623,25 @@ class DefaultTaCZResearchTreeTest {
                             resourceId(automaticRoot, path),
                             parseAutomaticPlacementProfile(path)));
         }
-        return BlueprintResearchSnapshot.create(
-                Map.of(),
-                Map.of(PROFILE_ID, profile),
-                rules,
-                groups,
-                techTrees,
-                techTreeEntryBundles,
-                automaticProfiles);
+        var profiles = new LinkedHashMap<ResourceLocation, BlueprintResearchProfile>();
+        profiles.put(PROFILE_ID, profile);
+        if (grouped) {
+            var file = root.resolveSibling("research_profiles").resolve("grouped.json");
+            profiles.put(GroupedProfile.ID, BlueprintResearchProfile.CODEC.parse(
+                    JsonOps.INSTANCE, JsonParser.parseString(Files.readString(file))).result().orElseThrow());
+        }
+        var snapshot = BlueprintResearchSnapshot.create(Map.of(), profiles, rules, groups,
+                techTrees, techTreeEntryBundles, automaticProfiles);
+        if (!grouped) return snapshot;
+        var projects = new LinkedHashMap<ResourceLocation, ResearchNodeDefinition>();
+        var directory = root.resolveSibling("research_projects");
+        try (var paths = Files.walk(directory)) {
+            for (var file : paths.filter(path -> path.toString().endsWith(".json")).sorted().toList()) {
+                projects.put(resourceId(directory, file), ResearchDefinitionCodecs.PROJECT.parse(
+                        JsonOps.INSTANCE, JsonParser.parseString(Files.readString(file))).result().orElseThrow());
+            }
+        }
+        return snapshot.withDefinitions(new ResearchDefinitions(projects, Map.of()));
     }
 
     private static BlueprintResearchRule parseRule(Path path) {

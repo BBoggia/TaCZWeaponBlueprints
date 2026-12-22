@@ -13,17 +13,19 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Screen-owned review; all resource and quote changes withdraw the current-purchase label. */
 final class ResearchTreeRouteReviewState {
-    enum Status { WAITING, LOADING, CURRENT, UNAVAILABLE }
+    enum Status { WAITING, LOADING, CURRENT, SUMMARY, UNAVAILABLE }
     record Binding(int menu, long generation, ResourceLocation target, ResearchSelectionPreview preview, Object inventory) { }
     private static final AtomicInteger IDS = new AtomicInteger(1);
     private Binding binding;
     private ResearchRouteReviewRequestPacket pending;
     private ResearchGuidanceSnapshot snapshot;
+    private java.util.List<com.gamergaming.taczweaponblueprints.progression.ResearchStepCost> steps = java.util.List.of();
+    java.util.List<com.gamergaming.taczweaponblueprints.progression.ResearchStepCost> steps() { return steps; }
     private int attempts;
     private long sentAt, nextAttempt;
     private Status status = Status.WAITING;
     private long revision;
-    void clear() { binding = null; pending = null; snapshot = null; attempts = 0; status = Status.WAITING; revision++; }
+    void clear() { steps = java.util.List.of(); binding = null; pending = null; snapshot = null; attempts = 0; status = Status.WAITING; revision++; }
     void bind(Binding next) {
         if (!Objects.equals(binding,next)) { clear(); binding = next; }
     }
@@ -33,7 +35,7 @@ final class ResearchTreeRouteReviewState {
     Optional<ResearchRouteReviewRequestPacket> request(long now) {
         if (pending != null && now - sentAt >= 3000) { pending = null; status = Status.WAITING; revision++; }
         if (binding == null || binding.preview().routeFingerprint().isEmpty() || status == Status.CURRENT
-                || status == Status.UNAVAILABLE || pending != null || now < nextAttempt) return Optional.empty();
+                || status == Status.SUMMARY || status == Status.UNAVAILABLE || pending != null || now < nextAttempt) return Optional.empty();
         if (attempts >= 2) { status = Status.UNAVAILABLE; revision++; return Optional.empty(); }
         pending = new ResearchRouteReviewRequestPacket(binding.menu(), IDS.getAndUpdate(i -> i == Integer.MAX_VALUE ? 1 : i+1),
                 binding.generation(), binding.target(), binding.preview().routeFingerprint().orElseThrow());
@@ -48,6 +50,16 @@ final class ResearchTreeRouteReviewState {
         }
         var value = packet.result().snapshot().orElse(null);
         var preview = binding.preview();
+        // The server matched the exact fingerprint but cannot disclose the support graph
+        // (hidden prerequisites or too many edges). Never infer a route from visible neighbors.
+        if (value != null && value.state() == ResearchGuidanceSnapshot.State.ROUTE_UNAVAILABLE
+                && preview.routeFingerprint().isPresent() && value.costMode() == preview.costMode()
+                && value.pointBalance() == (preview.pointsEnabled() ? preview.pointBalance() : 0)
+                && value.transactionCapacityAvailable() == preview.transactionCapacityAvailable()
+                && ClientResearchGuidanceState.validAgainst(value,graph)) {
+            status = Status.SUMMARY;
+            return true;
+        }
         if (value == null || !validRoute(value, graph) || !value.routeAvailable()
                 || value.pointCost() != (preview.costMode().pointsEnabled() ? preview.pointCost() : 0)
                 || value.pointBalance() != (preview.costMode().pointsEnabled() ? preview.pointBalance() : 0)
@@ -55,6 +67,11 @@ final class ResearchTreeRouteReviewState {
                 || value.costBypassed() != preview.creativeBypass() || value.totalMaterialTypes() != (preview.costMode().itemsEnabled() ? preview.ingredientTypeCount() : 0) || !allocationsMatch(value, preview)) {
             status = Status.UNAVAILABLE; snapshot = null; return true;
         }
+        if (preview.pathPurchase() && packet.result().steps().isEmpty()) {
+            status = Status.UNAVAILABLE;
+            return true;
+        }
+        steps = packet.result().steps();
         snapshot = value; status = Status.CURRENT; return true;
     }
     private static boolean allocationsMatch(ResearchGuidanceSnapshot snapshot, ResearchSelectionPreview preview) {

@@ -382,4 +382,24 @@ class ClientResearchAffordabilityStateTest {
     private static ResourceLocation id(String value) {
         return new ResourceLocation(value);
     }
+
+    @Test void viewportChecksStopAndReuseEvidenceWhenMovingBack() {
+        var graph = graph(70);
+        ClientResearchAffordabilityState.setFocused(true, graph, 12L);
+        assertTrue(ClientResearchAffordabilityState.beginNext(graph,12L).isEmpty());
+        var visible = List.of(id("test:node_33"),id("test:node_1"));
+        ClientResearchAffordabilityState.focus(visible);
+        var first = ClientResearchAffordabilityState.beginNext(graph,12L).orElseThrow();
+        assertEquals(visible, first.targetIds());
+        ClientResearchAffordabilityState.accept(first.requestId(),12L,
+                result(visible,ResearchGuidanceSnapshot.State.AFFORDABLE),publication(12L,graph));
+        ClientResearchAffordabilityState.focus(visible);
+        assertTrue(ClientResearchAffordabilityState.beginNext(graph,12L).isEmpty());
+        ClientResearchAffordabilityState.focus(List.of(visible.get(1),id("test:node_12")));
+        var next = ClientResearchAffordabilityState.beginNext(graph,12L).orElseThrow();
+        assertEquals(List.of(id("test:node_12")),next.targetIds());
+        ClientResearchAffordabilityState.setFocused(true,graph,13L);
+        assertEquals(0,ClientResearchAffordabilityState.snapshot().checkedTargets());
+        assertFalse(ClientResearchAffordabilityState.snapshot().pending());
+    }
 }

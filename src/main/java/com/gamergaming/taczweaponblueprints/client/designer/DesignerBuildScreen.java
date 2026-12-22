@@ -42,6 +42,7 @@ final class DesignerBuildScreen extends Screen {
     private int libraryOffset,libraryTotal,libraryRows;
     private boolean scrollingCatalog;
     private String lastStatus="";private long statusChanged;
+    private long extendHintUntil;
     DesignerBuildScreen(ResearchDesignerWorkspaceScreen host){super(Component.literal("Build"));this.host=host;
         var context=host.editingCapture().map(ResearchDesignerCapture::json).orElseGet(JsonObject::new);
         catalog=context.has("catalog")?context.getAsJsonObject("catalog"):new JsonObject();resolved=context.has("resolved_nodes")?context.getAsJsonObject("resolved_nodes"):new JsonObject();
@@ -75,6 +76,7 @@ final class DesignerBuildScreen extends Screen {
         button(68,3,40,tr("save"),host::saveBuild);
         button(112,3,40,tr("undo"),()->{host.undoBuild(false);sync();rebuildWidgets();}).active=session().canUndo();
         button(156,3,40,tr("redo"),()->{host.undoBuild(true);sync();rebuildWidgets();}).active=session().canRedo();
+        button(244,3,66,"Projects",host::openProjects).active=host.editingCapture().isPresent();
         button(200,3,40,tr("build.test"),host::openSimulation).active=host.editingCapture().isPresent();
         if(selected()!=null){
             int cell=Math.min(90,(canvasW-12)/2);
@@ -107,17 +109,22 @@ final class DesignerBuildScreen extends Screen {
             var existing=project().draft().nodes().stream().filter(n->n.blueprintId().filter(id::equals).isPresent()).findFirst();
             var row=new IconButton(formX,y,formW-8,name(id),id,existing.isPresent()?tr("build.added"):tr("build.add"),()->{
                 if(existing.isPresent()){pick(existing.get().id());return;}
+                boolean starting = geometry.tiles().isEmpty() && assignTarget == null && addParent == null;
                 var proposal=assignTarget==null?DesignerAuthoringActions.add(project(),host.editingCapture().orElseThrow(),id,Optional.ofNullable(addParent)):DesignerAuthoringActions.assign(project(),host.editingCapture().orElseThrow(),assignTarget,id);commit(proposal);assignTarget=null;
                 String added=project().draft().nodes().stream().filter(n->n.blueprintId().filter(id::equals).isPresent()).findFirst().orElseThrow().id();host.buildSelect(added,false);focus(added);rebuildWidgets();
+                if (starting) extendHintUntil = net.minecraft.Util.getMillis() + 5000;
             });addRenderableWidget(row);y+=20;
         }
     }
     private void projectMenu(){
         button(formX,52,formW,tr("back"),host::onClose);
-        button(formX,76,formW,tr("build.export"),host::openExport);
-        button(formX,100,formW,tr("build.advanced"),host::openEditing);
-        button(formX,124,formW,tr("build.help"),()->go(Pane.HELP));
-        button(formX,148,formW,tr("build.add_root"),()->{addParent=null;assignTarget=null;connectParent=null;go(Pane.LIBRARY);}).active=host.editingCapture().isPresent();
+        var apply=button(formX,76,formW,tr(DesignerApplyScreen.label()),host::openApply);
+        apply.active=DesignerApplyScreen.allowed() && host.editingCapture().isPresent();
+        apply.setTooltip(Tooltip.create(Component.literal(tr(apply.active?"apply.hint":"apply.require"))));
+        button(formX,100,formW,tr("build.export"),host::openExport);
+        button(formX,124,formW,tr("build.advanced"),host::openEditing);
+        button(formX,148,formW,tr("build.help"),()->go(Pane.HELP));
+        button(formX,172,formW,tr("build.add_root"),()->{addParent=null;assignTarget=null;connectParent=null;go(Pane.LIBRARY);}).active=host.editingCapture().isPresent();
     }
     private void scrollLibrary(int delta){var focused=getFocused();String label=focused instanceof AbstractWidget w?w.getMessage().getString():null;libraryOffset=Math.max(0,Math.min(libraryOffset+delta,Math.max(0,libraryTotal-libraryRows)));rebuildWidgets();if(label!=null)children().stream().filter(v->v instanceof AbstractWidget w&&w.getMessage().getString().equals(label)).findFirst().ifPresent(this::setFocused);}
     private void dragScrollbar(double y){int track=Math.max(1,height-104);int thumb=Math.max(12,track*libraryRows/Math.max(1,libraryTotal));libraryOffset=(int)Math.round(Math.max(0,Math.min(1,(y-100-thumb/2.)/Math.max(1,track-thumb)))*Math.max(0,libraryTotal-libraryRows));rebuildWidgets();}
@@ -184,7 +191,7 @@ final class DesignerBuildScreen extends Screen {
     private void icon(GuiGraphics g,String id,int x,int y){if(!catalog.has(id))return;var art=icons.computeIfAbsent(id,bp->DesignerCatalogArt.resolve(new ResourceLocation(bp),catalog.getAsJsonObject(bp)));if(art.texture().isPresent())g.blit(art.texture().get(),x,y,0,0,16,16,16,16);else g.renderItem(art.fallback(),x,y);}
     private void line(GuiGraphics g,String text,int x,int y,int width,int color){g.drawString(font,font.plainSubstrByWidth(text,Math.max(1,width)),x,y,color,false);}
     @Override public void render(GuiGraphics g,int mx,int my,float dt){sync();g.fill(0,0,width,height,0xFF0C141D);g.fill(0,TOP,side,height-FOOT,0xFF172633);if(inspect>0)g.fill(width-inspect,TOP,width,height-FOOT,0xFF172633);
-        line(g,(session().dirty()?"* ":"")+project().title(),246,9,width-252,0xFFA9BEC9);
+        line(g,tr(session().dirty()?"unsaved":"saved_short")+" · "+project().title(),316,9,Math.max(0,width-322),0xFFA9BEC9);
         g.enableScissor(canvasX,TOP,canvasX+canvasW,TOP+canvasH);g.pose().pushPose();g.pose().translate(canvasX,TOP,0);g.pose().scale((float)camera.scale(),(float)camera.scale(),1);g.pose().translate(-camera.panX(),-camera.panY(),0);
         for(var region:geometry.regions()){g.fill(region.x(),8,region.x()+region.width(),region.height(),0xFF12212B);g.renderOutline(region.x(),8,region.width(),region.height()-8,0xFF314C5B);line(g,region.id().isEmpty()?tr("build.starting_area"):region.title(),region.x()+12,20,region.width()-24,0xFF9EBAC6);}
         for(var tile:geometry.tiles())for(var group:nodes.get(tile.id()).requirements())for(String prerequisite:group.anyOf()){var from=placed.get(prerequisite);if(from==null)continue;
@@ -199,12 +206,31 @@ final class DesignerBuildScreen extends Screen {
         }
         if(dragNode!=null&&moved){var drop=geometry.drop(camera.canvasX(dragX-canvasX),camera.canvasY(dragY-TOP));g.renderOutline(drop.x(),drop.y(),DesignerDraftLayout.TILE_W,DesignerDraftLayout.TILE_H,0xFF70D8CD);}
         g.flush();g.pose().popPose();g.disableScissor();
-        if(geometry.tiles().isEmpty()){int y=TOP+50;for(var line:font.split(Component.literal(tr("build.empty")),Math.max(50,canvasW-20))){if(y+10<TOP+canvasH)g.drawString(font,line,canvasX+10,y,0xFFA9BEC9,false);y+=12;}}
+        if (geometry.tiles().isEmpty()) {
+            String help = host.editingCapture().isEmpty() ? "build.capture_hint"
+                    : host.editingDomain().equals("weapons") ? "build.empty" : "build.first";
+            int y = TOP + 50;
+            for (var part : font.split(Component.literal(tr(help)), Math.max(50, canvasW - 20))) {
+                if (y + 10 < TOP + canvasH) g.drawString(font, part, canvasX + 10, y, 0xFFA9BEC9, false);
+                y += 12;
+            }
+        }
         if(connectParent!=null||addParent!=null)line(g,tr(connectParent!=null?"build.connect_from":"build.add_after",nodes.get(connectParent!=null?connectParent:addParent).blueprintId().map(this::name).orElse("?")),canvasX+4,TOP+28,canvasW-8,0xFF70D8CD);
-        String status=host.buildStatus();if(!status.equals(lastStatus)){lastStatus=status;statusChanged=net.minecraft.Util.getMillis();}
-        if(net.minecraft.Util.getMillis()-statusChanged<5000&&!List.of(tr("checking"),tr("build.checked"),tr("build.local"),tr("build.changed"),tr("saved"),tr("recovery_saved")).contains(status)){g.fill(canvasX+3,height-40,canvasX+canvasW-3,height-27,0xF0172633);line(g,status,canvasX+6,height-38,canvasW-12,0xFFE7CA88);}
+        String storage=host.storageNotice();
+        String status=storage==null?host.buildStatus():storage;if(!status.equals(lastStatus)){lastStatus=status;statusChanged=net.minecraft.Util.getMillis();}
+        boolean notice = storage!=null || net.minecraft.Util.getMillis() - statusChanged < 5000
+                && !List.of(tr("checking"), tr("build.checked"), tr("build.local"), tr("build.changed"),
+                        tr("saved"), tr("recovery_saved")).contains(status);
+        boolean extend = net.minecraft.Util.getMillis() < extendHintUntil && selected() != null
+                && geometry.tiles().size() == 1 && pane == Pane.LIBRARY
+                && assignTarget == null && connectParent == null && addParent == null;
+        if (notice || extend) {
+            g.fill(canvasX + 3, height - 40, canvasX + canvasW - 3, height - 27, 0xF0172633);
+            line(g, notice ? status : tr("build.extend"), canvasX + 6, height - 38, canvasW - 12,
+                    notice ? 0xFFE7CA88 : 0xFF70D8CD);
+        }
         super.render(g,mx,my,dt);
-        if(my<TOP&&mx>=246)g.renderTooltip(font,font.split(Component.literal(project().title()+" · "+tr(session().dirty()?"unsaved":"saved_short")+"\n"+host.buildStatus()+"\n"+host.buildContext()),Math.min(440,width-20)),mx,my);
+        if(my<TOP&&mx>=316)g.renderTooltip(font,font.split(Component.literal(project().title()+" · "+tr(session().dirty()?"unsaved":"saved_short")+"\n"+host.buildStatus()+"\n"+host.buildContext()),Math.min(440,width-20)),mx,my);
         if(pane==Pane.LIBRARY&&libraryTotal>libraryRows){int track=height-104,thumb=Math.max(12,track*libraryRows/libraryTotal);int y=100+(track-thumb)*libraryOffset/Math.max(1,libraryTotal-libraryRows);g.fill(side-7,100,side-3,height-4,0xFF233D4D);g.fill(side-7,y,side-3,y+thumb,0xFF87B6C3);}
         if(costLabelX>=0)line(g,tr("build.cost")+" ("+currency+")",costLabelX,costLabelY,formW,0xFF9BACB9);
         if(pane==Pane.LIBRARY&&libraryTotal==0)line(g,tr("build.no_matches"),6,104,side-12,0xFFA9BEC9);

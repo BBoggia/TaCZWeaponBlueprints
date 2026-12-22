@@ -1,6 +1,8 @@
 package com.gamergaming.taczweaponblueprints.research.designer;
 
 import java.util.*;
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectKnowledge;
+import com.gamergaming.taczweaponblueprints.research.catalog.UnlockKey;
 import com.gamergaming.taczweaponblueprints.capabilities.PlayerRecipeData;
 import com.gamergaming.taczweaponblueprints.progression.*;
 import com.gamergaming.taczweaponblueprints.progression.workbench.ResearchWorkbenchTier;
@@ -13,7 +15,12 @@ public final class DesignerSimulation {
     private DesignerSimulation() {}
     public record State(Set<String> learned,Set<String> discovered,Set<String> exempt,
             List<ResearchIngredientPlanner.SlotFact> inventory,int points,int bench,boolean creative,
-            TreeResearchResultMode resultMode,List<String> outputs) {
+            TreeResearchResultMode resultMode,List<String> outputs,ProjectKnowledge projects) {
+        public State(Set<String> learned, Set<String> discovered, Set<String> exempt,
+                List<ResearchIngredientPlanner.SlotFact> inventory, int points, int bench, boolean creative,
+                TreeResearchResultMode resultMode, List<String> outputs) {
+            this(learned, discovered, exempt, inventory, points, bench, creative, resultMode, outputs, ProjectKnowledge.EMPTY);
+        }
         public State { learned=Set.copyOf(learned);discovered=Set.copyOf(discovered);exempt=Set.copyOf(exempt);inventory=List.copyOf(inventory);outputs=List.copyOf(outputs);
             if(learned.size()>4096||discovered.size()>4096||exempt.size()>4096||inventory.size()>256||points<0||points>1_000_000_000||bench<1||bench>3||outputs.size()>256||resultMode==null)throw new IllegalArgumentException("Scenario exceeds supported limits");
             learned.forEach(ResourceLocation::new);discovered.forEach(ResourceLocation::new);exempt.forEach(ResourceLocation::new);
@@ -26,6 +33,14 @@ public final class DesignerSimulation {
         var wanted=new LinkedHashSet<String>();
         DesignerCapturedSettings.progression(capture,new ResourceLocation(project.draft().profile().id())).currencyPolicy().item().ifPresent(id->wanted.add(id.toString()));
         var policies=new ArrayList<com.google.gson.JsonObject>();policies.add(project.draft().profile().definition().json());project.draft().nodes().forEach(n->policies.add(n.policy().json()));
+        for (var projectNode : project.draft().projects()) {
+            var node = projectNode.json();
+            if (node.has("cost")) {
+                var policy = new com.google.gson.JsonObject();
+                policy.add("research_cost", node.get("cost"));
+                policies.add(policy);
+            }
+        }
         for(var policy:policies){var cost=policy.getAsJsonObject("research_cost");if(cost==null||!cost.has("ingredients"))continue;
             for(var element:cost.getAsJsonArray("ingredients")){var ingredient=element.getAsJsonObject();
                 if(ingredient.has("items"))ingredient.getAsJsonArray("items").forEach(id->wanted.add(id.getAsString()));
@@ -41,18 +56,41 @@ public final class DesignerSimulation {
     }
     public record Result(ResearchDesignerPreview.Evaluation evaluation,Optional<ResearchPathUnlockPlanner.RouteQuote> quote,
             List<ResourceLocation> unlocks,Optional<ResearchIngredientPlanner.Allocation> allocation,List<String> checks,
-            boolean ready,String target,State input,boolean discoverPhysical) {
+            boolean ready,String target,State input,boolean discoverPhysical,Optional<State> projectResult) {
+        public Result(ResearchDesignerPreview.Evaluation evaluation,Optional<ResearchPathUnlockPlanner.RouteQuote> quote,
+                List<ResourceLocation> unlocks,Optional<ResearchIngredientPlanner.Allocation> allocation,List<String> checks,
+                boolean ready,String target,State input,boolean discoverPhysical) {
+            this(evaluation, quote, unlocks, allocation, checks, ready, target, input, discoverPhysical, Optional.empty());
+        }
         public Result{unlocks=List.copyOf(unlocks);checks=List.copyOf(checks);}
     }
     public static Result evaluate(ResearchDesignerCompiler.Candidate candidate,DesignerCapturedContext context,State state,Optional<ResourceLocation> target){
         var knowledge=new PlayerRecipeData();state.learned.forEach(knowledge::addBlueprint);state.discovered.forEach(knowledge::discoverBlueprint);knowledge.setResearchPoints(state.points);
         var config=DesignerCapturedSettings.progression(context.capture(),candidate.profile());var features=DesignerCapturedSettings.features(context.capture());
         java.util.function.Predicate<ResourceLocation> exempt=id->context.exempt(id)||state.exempt.contains(id.toString());
-        var evaluation=ResearchDesignerPreview.evaluate(candidate,context.catalog(),new ResearchDesignerPreview.Scenario(config,features,knowledge,context::blocked,exempt,state.resultMode.learnsDirectly()?target:Optional.empty(),state.creative));
+        boolean mixed = !candidate.snapshot().definitions().projects().isEmpty();
+        var evaluation=ResearchDesignerPreview.evaluate(candidate,context.catalog(),new ResearchDesignerPreview.Scenario(config,features,knowledge,context::blocked,exempt,!mixed && state.resultMode.learnsDirectly()?target:Optional.empty(),state.creative));
         var checks=new ArrayList<String>();checks.add("Valid graph. Runtime preview checked only for this scenario.");checks.add("Survival supply unassessed. Dependency facts describe the saved capture, not current server state.");
         checks.add("Scenario result: "+state.resultMode+"; captured server result: "+config.treeResearchResultMode());
         if (!config.requireEarlierResearch()) checks.add("Earlier research is optional. Only the selected blueprint counts toward the price.");
         if(target.isEmpty())return new Result(evaluation,Optional.empty(),List.of(),Optional.empty(),checks,false,"",state,config.blueprintsEnabled()&&config.discoveryTrackingEnabled());
+        if (mixed) {
+            var bp = target.get();
+            var owner = candidate.snapshot().definitions().projects().values().stream()
+                    .filter(n -> n.identity().profile().equals(candidate.profile()))
+                    .filter(n -> n.grants().stream().anyMatch(g -> g.key().equals(UnlockKey.blueprint(bp))))
+                    .map(n -> n.identity().id()).findFirst().orElse(bp);
+            var input = new DesignerProjectSimulation.Input(state, Map.of(), state.projects());
+            var result = DesignerProjectSimulation.run(candidate, context, owner.toString(), input, evaluation);
+            checks.addAll(result.notes());
+            var quote = result.plan().map(plan -> new ResearchPathUnlockPlanner.RouteQuote(plan.points(), plan.materials(), false));
+            var allocation = quote.flatMap(q -> ResearchDesignerPreview.allocateQuote(q, config.currencyPolicy(),
+                    state.points(), state.inventory())).filter(ResearchIngredientPlanner.Allocation::complete);
+            var grants = result.plan().stream().flatMap(plan -> plan.grants().stream())
+                    .filter(key -> key.type() == UnlockKey.Type.BLUEPRINT).map(UnlockKey::id).toList();
+            return new Result(evaluation, quote, grants, allocation, checks, result.after().isPresent(),
+                    owner.toString(), state, false, result.after().map(DesignerProjectSimulation.Input::state));
+        }
         var id=target.get();var quote=Optional.<ResearchPathUnlockPlanner.RouteQuote>empty();var unlocks=new ArrayList<ResourceLocation>();boolean ready=true;
         if(exempt.test(id)){checks.add("Target is exempt from progression; no research purchase is available.");ready=false;}
         if(state.resultMode.learnsDirectly()){
@@ -79,10 +117,11 @@ public final class DesignerSimulation {
     /** Result owns the exact immutable input; consuming a quote cannot debit real inventory. */
     public static State unlock(Result result,ResearchCurrencyPolicy currency){
         if(!result.ready||result.allocation.isEmpty())throw new IllegalStateException("Resolve scenario checks before simulating research.");
+        if (result.projectResult().isPresent()) return result.projectResult().get();
         var s=result.input;var inventory=new ArrayList<ResearchIngredientPlanner.SlotFact>();for(int i=0;i<s.inventory.size();i++){var slot=s.inventory.get(i);inventory.add(new ResearchIngredientPlanner.SlotFact(slot.item(),slot.count()-result.allocation.get().decrement(i),slot.tags()));}
         int points=s.points-(currency.kind()==ResearchCurrencyPolicy.Kind.BANKED_RP?result.quote.orElseThrow().pointCost():0);
         var learned=new LinkedHashSet<>(s.learned);var discovered=new LinkedHashSet<>(s.discovered);var outputs=new ArrayList<>(s.outputs);
         if(s.resultMode.learnsDirectly())result.unlocks.forEach(id->{learned.add(id.toString());discovered.add(id.toString());});else{outputs.add(result.target);if(result.discoverPhysical)discovered.add(result.target);}
-        return new State(learned,discovered,s.exempt,inventory,points,s.bench,s.creative,s.resultMode,outputs);
+        return new State(learned,discovered,s.exempt,inventory,points,s.bench,s.creative,s.resultMode,outputs,s.projects);
     }
 }

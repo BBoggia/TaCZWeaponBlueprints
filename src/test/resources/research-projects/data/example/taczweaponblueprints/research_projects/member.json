@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "profile": "example:classic",
+  "id": "example:member",
+  "kind": "individual",
+  "display": {
+    "name": "Member",
+    "icon": "minecraft:paper"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "example:basics",
+    "rank": 1
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "example:e"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "blueprint",
+        "id": "example:b"
+      }
+    ]
+  ]
+}

@@ -2,6 +2,7 @@ package com.gamergaming.taczweaponblueprints.villager.stock;
 
 import com.gamergaming.taczweaponblueprints.TaCZWeaponBlueprints;
 import com.gamergaming.taczweaponblueprints.resource.WorkbenchIndexes;
+import com.gamergaming.taczweaponblueprints.resource.BlueprintDataManager;
 import com.gamergaming.taczweaponblueprints.resource.research.ResearchProfileStatus;
 import com.gamergaming.taczweaponblueprints.villager.trade.TradeDataManager;
 import com.gamergaming.taczweaponblueprints.resource.loot.BlueprintLootDataManager;
@@ -21,22 +22,36 @@ public final class StockPublicationCoordinator {
             com.gamergaming.taczweaponblueprints.resource.loot.BlueprintLootSnapshot loot,
             com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchSnapshot research,
             com.gamergaming.taczweaponblueprints.resource.award.ResearchPointAwardSnapshot awards,
-            java.util.Optional<ResearchPointAwardDataManager.Failure> awardFailure) {}
+            java.util.Optional<ResearchPointAwardDataManager.Failure> awardFailure,
+            Runnable restoreCatalog) {}
     private static Committed committed;
     private static void captureCommitted(MinecraftServer server) {
         WorkbenchIndexes.commit(server.getRecipeManager());
         committed=new Committed(TradeDataManager.INSTANCE.publication(),BlueprintLootDataManager.INSTANCE.snapshot(),
                 BlueprintResearchDataManager.INSTANCE.snapshot(),ResearchPointAwardDataManager.INSTANCE.snapshot(),
-                ResearchPointAwardDataManager.INSTANCE.lastFailure());
+                ResearchPointAwardDataManager.INSTANCE.lastFailure(), BlueprintDataManager.SERVER.captureServerRollback());
     }
     private StockPublicationCoordinator() {}
+    public static void designerChanged(MinecraftServer server) {
+        if (BARRIER.pending()) throw new IllegalStateException("Wait for the datapack reload.");
+        StockCatalog.clear();
+        captureCommitted(server);
+    }
+    public static boolean hasCommittedResearchDefinitions() {
+        return committed != null && !committed.research().definitions().isEmpty();
+    }
     public static long beginReload(){return BARRIER.begin();}
     public static StockReloadBarrier.Outcome reloadOutcome() { return BARRIER.outcome(); }
     public static boolean pending(){return BARRIER.pending();}
     public static void finished(MinecraftServer server,long attempt,Throwable failure){
         var completion=BARRIER.finish(attempt,failure!=null);
-        if(completion==StockReloadBarrier.Completion.COMMIT){captureCommitted(server);return;}
+        if(completion==StockReloadBarrier.Completion.COMMIT){
+            captureCommitted(server);
+            com.gamergaming.taczweaponblueprints.research.designer.server.DesignerDeployment.reloadFinished(true);
+            return;
+        }
         if(completion!=StockReloadBarrier.Completion.RECOVER)return;
+        com.gamergaming.taczweaponblueprints.research.designer.server.DesignerDeployment.reloadFinished(false);
         long generation=BARRIER.generation();
         try {
             // Read immutable committed snapshots, not files: datapack files may
@@ -46,6 +61,7 @@ public final class StockPublicationCoordinator {
             WorkbenchIndexes.recover(server.getRecipeManager());
             TradeDataManager.INSTANCE.restoreAfterAbortedReload(previous.trades());
             BlueprintLootDataManager.INSTANCE.restoreAfterAbortedReload(previous.loot());
+            previous.restoreCatalog().run();
             BlueprintResearchDataManager.INSTANCE.restoreAfterAbortedReload(previous.research());
             ResearchPointAwardDataManager.INSTANCE.restoreAfterAbortedReload(previous.awards(),previous.awardFailure());
             // TaCZ replaces its indexes before a reload completes. A failed

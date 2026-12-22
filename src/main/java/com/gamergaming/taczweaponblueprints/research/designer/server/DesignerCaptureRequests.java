@@ -48,6 +48,7 @@ public final class DesignerCaptureRequests {
     private static void send(ServerPlayer player,Reply reply){NetworkHandler.INSTANCE.send(PacketDistributor.PLAYER.with(()->player),new DesignerCaptureReplyPacket(reply));}
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event){
         if(event.phase!=TickEvent.Phase.END)return;
+        DesignerDeployment.tick(event.getServer());
         var iterator=ACTIVE.entrySet().iterator();while(iterator.hasNext()){
             var entry=iterator.next();var player=event.getServer().getPlayerList().getPlayer(entry.getKey());
             if(player==null||!player.hasPermissions(2)||entry.getValue().transfer().expired(now())){
@@ -55,6 +56,6 @@ public final class DesignerCaptureRequests {
             }
         }
     }
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event){ACTIVE.remove(event.getEntity().getUUID());LAST_START.remove(event.getEntity().getUUID());}
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event){DesignerDeployment.logout(event.getEntity().getUUID());ACTIVE.remove(event.getEntity().getUUID());LAST_START.remove(event.getEntity().getUUID());}
     @SubscribeEvent public static void stopped(ServerStoppedEvent event){ACTIVE.clear();LAST_START.clear();}
 }

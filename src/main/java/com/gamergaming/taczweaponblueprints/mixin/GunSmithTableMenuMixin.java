@@ -207,7 +207,8 @@ public abstract class GunSmithTableMenuMixin implements TaCZWorkbenchMenuBridge 
         boolean nativeWorkbench = CraftingWorkbenchTierResolver
                 .isNativeCraftingWorkbench(((GunSmithTableMenu) (Object) this).getBlockId());
         if (!player.level().isClientSide()
-                && (ModConfigs.BLUEPRINT.enableBlueprints.get() || nativeWorkbench)) {
+                && (ModConfigs.BLUEPRINT.enableBlueprints.get() || nativeWorkbench
+                        || CraftingEligibilityService.enforceCustomOnly())) {
             cir.setReturnValue(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
                     && CraftingWorkbenchAuthority.valid(
                             serverPlayer, (GunSmithTableMenu) (Object) this));

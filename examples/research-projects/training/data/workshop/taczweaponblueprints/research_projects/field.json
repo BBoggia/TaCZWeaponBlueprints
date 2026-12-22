@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "workshop:field",
+  "kind": "project",
+  "display": {
+    "name": "Field Study",
+    "icon": "minecraft:book"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "workshop:training",
+    "rank": 0
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:rhino357"
+    }
+  ],
+  "cost": {
+    "points": 8,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 4
+      }
+    ]
+  },
+  "acquisition": "blueprint_only"
+}

@@ -129,7 +129,7 @@ public final class BlueprintResearchPolicyResolver {
                 definition.specificity());
     }
 
-    static BlueprintResearchPolicyDefinition definitionFor(
+    public static BlueprintResearchPolicyDefinition definitionFor(
             BlueprintResearchSnapshot snapshot,
             Map<ResourceLocation, BlueprintData> catalog,
             ResourceLocation profileId,

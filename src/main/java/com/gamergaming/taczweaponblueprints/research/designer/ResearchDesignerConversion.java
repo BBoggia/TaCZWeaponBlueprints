@@ -28,6 +28,9 @@ public final class ResearchDesignerConversion {
         profile.add("progression",DesignerValues.encode(com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionProfilePolicy.CODEC,decodedProfile.progression()));
         profile.add("crafting",DesignerValues.encode(com.gamergaming.taczweaponblueprints.resource.research.BlueprintCraftingProfilePolicy.CODEC,decodedProfile.crafting()));
         profile.addProperty("format",5); profile.addProperty("tech_tree",namespace + ":tree");
+        // ResearchTechTreeDefinition omits the default authored_only mode when encoding.
+        boolean authored = !tree.has("weapon_placement_mode")
+                || "authored_only".equals(tree.get("weapon_placement_mode").getAsString());
         tree.addProperty("format",3); tree.addProperty("weapon_placement_mode","authored_only");
         tree.remove("automatic_weapon_placement");
         // Original lane and branch IDs are local references inside this tree, not competing resources.
@@ -39,6 +42,9 @@ public final class ResearchDesignerConversion {
         for (var entry : source.getAsJsonObject("resolved_nodes").entrySet()) {
             String id = entry.getKey(); var resolved = entry.getValue().getAsJsonObject();
             if (!source.getAsJsonObject("catalog").has(id)) throw new IllegalArgumentException("Resolved node has no catalog identity");
+            // The capture includes the entire catalog for search and dependency checks.
+            // Omitted entries in an authored tree are not unfinished editor nodes.
+            if (authored && !resolved.has("placement")) continue;
             var node = new JsonObject(); node.addProperty("id",UUID.randomUUID().toString()); node.addProperty("blueprint_id",id);
             node.add("policy",resolved.getAsJsonObject("policy").deepCopy());
             node.add("placement",resolved.has("placement") ? resolved.getAsJsonObject("placement").deepCopy() : new JsonObject());
@@ -72,6 +78,18 @@ public final class ResearchDesignerConversion {
         tree.add("branches",branches);
         if (!generated.isEmpty()) notes.add("Automatic branch positions became named custom branches; transition spacing will be re-laid out.");
         draft.add("nodes",nodes);
+        if (definitions.has("research_projects")) {
+            var projects = new JsonArray();
+            for (var entry : definitions.getAsJsonObject("research_projects").entrySet()) {
+                var node = entry.getValue().getAsJsonObject().getAsJsonObject("definition").deepCopy();
+                if (!sourceProfile.equals(node.get("profile").getAsString())) throw new IllegalArgumentException("Unexpected project profile");
+                node.addProperty("profile", namespace + ":profile");
+                projects.add(node);
+            }
+            root.addProperty("format", ResearchDesignerProject.FORMAT);
+            draft.add("projects", projects);
+            notes.add("Preserved " + projects.size() + " research nodes. Review their rewards and prerequisites in Projects.");
+        }
         // Membership is represented once, by node.branch_id in the project schema.
         if (tree.has("branches")) tree.getAsJsonArray("branches").forEach(b -> b.getAsJsonObject().remove("members"));
         var support = new JsonArray();
@@ -102,7 +120,7 @@ public final class ResearchDesignerConversion {
             var dep = new JsonObject(); dep.addProperty("id",e.getKey()); dep.addProperty("fingerprint",DesignerFingerprint.of(e.getValue()));
             dependencies.getAsJsonArray("content").add(dep);
         });
-        definitions.entrySet().stream().filter(f -> Set.of("blueprint_tags","research_data","analysis_reconstruction").contains(f.getKey()))
+        definitions.entrySet().stream().filter(f -> Set.of("blueprint_tags","research_data","analysis_reconstruction","research_unlocks").contains(f.getKey()))
                 .forEach(f -> f.getValue().getAsJsonObject().entrySet().forEach(e -> {
             var definition=e.getValue().getAsJsonObject().getAsJsonObject("definition");
             if(definition.has("profile") && definition.get("profile").getAsString().equals(sourceProfile)) return;

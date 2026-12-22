@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.progression;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import com.gamergaming.taczweaponblueprints.compat.magazines.InsertedMagazineGuard;
 import com.gamergaming.taczweaponblueprints.progression.currency.ResearchCurrencyPolicy;
 import com.gamergaming.taczweaponblueprints.progression.currency.ResearchCurrencyPayments;
@@ -69,7 +71,7 @@ public final class BlueprintReverseEngineeringService {
                 BlueprintDataManager.SERVER.getBlueprintDataMap(),
                 config.activeProfileId(),
                 resolvedData.orElseThrow(),
-                ModConfigs.BLUEPRINT::isItemBlacklisted,
+                ProjectAccess::blocked,
                 BlueprintProgressionAccess::isProgressionExempt,
                 config.blueprintsEnabled(),
                 config.pointCap(),
@@ -115,7 +117,7 @@ public final class BlueprintReverseEngineeringService {
                 BlueprintDataManager.SERVER.getBlueprintDataMap(),
                 config.activeProfileId(),
                 resolvedData.orElseThrow(),
-                ModConfigs.BLUEPRINT::isItemBlacklisted,
+                ProjectAccess::blocked,
                 BlueprintProgressionAccess::isProgressionExempt,
                 config.blueprintsEnabled(),
                 config.pointCap(),

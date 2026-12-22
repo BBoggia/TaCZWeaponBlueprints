@@ -73,6 +73,6 @@ class ResearchWorkstationsPhaseFiveTest {
 
     @Test
     void destructiveWireCleanupUsesANewExactProtocol() {
-        assertEquals("71", NetworkHandler.PROTOCOL_VERSION);
+        assertEquals("78", NetworkHandler.PROTOCOL_VERSION);
     }
 }

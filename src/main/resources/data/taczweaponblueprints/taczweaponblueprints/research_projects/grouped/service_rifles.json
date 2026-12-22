@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/service_rifles",
+  "kind": "project",
+  "display": {
+    "name": "Service Rifles",
+    "icon": "minecraft:iron_pickaxe",
+    "description": "Learn both M16 variants and open the modern rifle projects."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:rifles",
+    "rank": 1
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:m16a1"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:m16a4"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/field_basics"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 16,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 8
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 6
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

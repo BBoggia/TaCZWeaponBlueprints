@@ -170,6 +170,12 @@ public class BlueprintConfig extends Config {
 
     public ConfigGroup researchAndPoints = new ConfigGroup("researchAndPoints");
     @WithPerms(opLevel = 2)
+    public ValidatedCondition<String> activeResearchProfile = blueprintsEnabled(new BlueprintIdAutocompleteString(
+            DEFAULT_RESEARCH_PROFILE.toString(), value -> value != null && value.matches(RESOURCE_LOCATION_PATTERN),
+            () -> List.of(new BlueprintIdAutocompleteString.BlueprintIdSuggestion(DEFAULT_RESEARCH_PROFILE.toString(), "Classic"),
+                    new BlueprintIdAutocompleteString.BlueprintIdSuggestion("taczweaponblueprints:grouped", "Grouped"))));
+
+    @WithPerms(opLevel = 2)
     public ValidatedCondition<ResearchCostMode> researchCostMode = researchEnabled(
             new ValidatedEnum<>(ResearchCostMode.POINTS_AND_ITEMS));
 
@@ -316,11 +322,6 @@ public class BlueprintConfig extends Config {
             ValidatedChoiceList.WidgetType.SCROLLABLE);
 
     public ConfigGroup advanced = new ConfigGroup("advanced", true);
-    @WithPerms(opLevel = 2)
-    public ValidatedCondition<String> activeResearchProfile = blueprintsEnabled(new ValidatedString(
-            DEFAULT_RESEARCH_PROFILE.toString(),
-            RESOURCE_LOCATION_PATTERN));
-
     @WithPerms(opLevel = 2)
     public ValidatedSet<String> gunBlacklist = new ValidatedSet<>(
             new HashSet<>(),
@@ -537,6 +538,7 @@ public class BlueprintConfig extends Config {
 
     private transient volatile BlueprintProgressionConfigSnapshot progressionSnapshot;
     private transient volatile BlueprintAccessConfigSnapshot accessSnapshot;
+    private transient volatile java.util.Set<String> catalogBlacklist = java.util.Set.of();
     private transient volatile ResearchPointAwardConfigSnapshot awardSnapshot;
     private transient volatile ResearchFeatureConfigSnapshot researchFeatureSnapshot;
     private transient volatile MagazineProgressionSettings magazineSettings;
@@ -586,6 +588,20 @@ public class BlueprintConfig extends Config {
 
     @Override
     public void onUpdateServer(ServerUpdateContext context) {
+        var previousProgression = progressionSnapshot;
+        var requested = activeResearchProfile.getUnconditional();
+        if (previousProgression != null && !previousProgression.activeProfileId().toString().equals(requested)) {
+            var profiles = com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchDataManager
+                    .INSTANCE.snapshot().profiles();
+            var id = net.minecraft.resources.ResourceLocation.tryParse(requested);
+            if (id == null || !profiles.containsKey(id)) {
+                activeResearchProfile.validateAndSet(previousProgression.activeProfileId().toString());
+                com.gamergaming.taczweaponblueprints.TaCZWeaponBlueprints.LOGGER.warn(
+                        "Unknown research profile {}. Keeping {}", requested, previousProgression.activeProfileId());
+            }
+        }
+        var previousAccess = accessSnapshot;
+        var previousBlacklist = catalogBlacklist;
         ResearchFeatureConfigSnapshot previousResearchFeatures = researchFeatureSnapshot;
         normalizeAndPublish();
         ResearchFeatureConfigSnapshot currentResearchFeatures = researchFeatureSnapshot;
@@ -596,7 +612,9 @@ public class BlueprintConfig extends Config {
                 .INSTANCE.refreshDomainSettings(progressionSnapshot.domainSettings());
         if (domainsChanged) {
             BlueprintDataManager.SERVER.rebuildDerivedPublicationsFromRetainedCatalog();
-        } else if (policyShapeChanged || ProgressionPolicyAccessService.acquire(
+        } else if (policyShapeChanged || !progressionSnapshot.equals(previousProgression)
+                || !accessSnapshot.equals(previousAccess) || !catalogBlacklist.equals(previousBlacklist)
+                || ProgressionPolicyAccessService.acquire(
                 ProgressionPolicyAccessService.Mode.CURRENT_ONLY).isEmpty()) {
             BlueprintDataManager.SERVER.rebuildProgressionPolicy();
         }
@@ -844,6 +862,10 @@ public class BlueprintConfig extends Config {
                         researchDataAllowLearned.get(), researchDataAllowUndiscovered.get()));
         progressionSnapshot = BlueprintProgressionConfigSnapshot.from(this);
         accessSnapshot = BlueprintAccessConfigSnapshot.from(this);
+        var blocked = new java.util.HashSet<String>(gunBlacklist.get());
+        blocked.addAll(ammoBlacklist.get());
+        blocked.addAll(attachmentBlacklist.get());
+        catalogBlacklist = java.util.Set.copyOf(blocked);
         awardSnapshot = ResearchPointAwardConfigSnapshot.from(this, progressionSnapshot);
         researchFeatureSnapshot = ResearchFeatureConfigSnapshot.from(this);
         magazineSettings = MagazineProgressionSettings.from(this);

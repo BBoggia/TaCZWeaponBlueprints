@@ -164,4 +164,23 @@ class ResearchTreeRouteReviewStateTest {
         }
     }
 
+
+    @Test void intentionallyPrivateProofIsDistinctFromRejectedOrTimedOutReview() {
+        var state = new ResearchTreeRouteReviewState();
+        state.bind(binding(B,10,FP,0,0));
+        var request = state.request(0).orElseThrow();
+        var redacted = new ResearchGuidanceSnapshot(B,ResearchGuidanceSnapshot.State.ROUTE_UNAVAILABLE,
+                0,0,ResearchCostMode.POINTS_AND_ITEMS,false,true,0,List.of(),List.of(B),List.of(),List.of(),Optional.empty());
+        assertTrue(state.accept(new ResearchRouteReviewResultPacket(request,new ResearchBenchMenu.GuidanceResult(
+                ResearchBenchMenu.GuidanceResultCode.SUCCESS,Optional.of(redacted))),graph(),10));
+        assertEquals(ResearchTreeRouteReviewState.Status.SUMMARY,state.status());
+        assertTrue(state.snapshot().isEmpty());
+        assertTrue(state.request(6000).isEmpty());
+        state.clear();
+        state.bind(binding(B,11,FP,0,0));
+        var next = state.request(6500).orElseThrow();
+        assertTrue(state.accept(new ResearchRouteReviewResultPacket(next,new ResearchBenchMenu.GuidanceResult(
+                ResearchBenchMenu.GuidanceResultCode.REJECTED,Optional.empty())),graph(),6600));
+        assertEquals(ResearchTreeRouteReviewState.Status.UNAVAILABLE,state.status());
+    }
 }

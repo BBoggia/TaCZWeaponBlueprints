@@ -153,6 +153,8 @@ public final class BlueprintJournalBuilder {
                 new ArrayList<>(catalog.entrySet());
         sortedCatalog.sort(Map.Entry.comparingByKey(Comparator.comparing(ResourceLocation::toString)));
 
+        var claimed = com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess.claimed(
+                researchSnapshot, config.activeProfileId(), catalog, blocked, exempt);
         Map<ResourceLocation, BlueprintResearchPolicy> structuralPolicies =
                 new LinkedHashMap<>();
         for (Map.Entry<ResourceLocation, BlueprintData> catalogEntry : sortedCatalog) {
@@ -168,7 +170,7 @@ public final class BlueprintJournalBuilder {
                     playerData,
                     blocked,
                     exempt);
-            BlueprintResearchPolicy policy = config.apply(datapackPolicy);
+            BlueprintResearchPolicy policy = config.applyForMember(datapackPolicy, claimed.contains(blueprintId));
             policy = AutomaticWeaponPrerequisiteOverlay.apply(
                     policy,
                     automaticPrerequisites,
@@ -208,7 +210,7 @@ public final class BlueprintJournalBuilder {
                 archivedFragments = playerData.getArchivedBlueprintFragments();
             }
             var assignment = progressionPolicies.get(catalogEntry.getKey());
-            if (policy.researchEnabled() && (!policy.treeEnabled() || (checkAssignments && assignment == null))) {
+            if (policy.researchEnabled() && (claimed.contains(catalogEntry.getKey()) || !policy.treeEnabled() || (checkAssignments && assignment == null))) {
                 // Keep disclosure, existing knowledge, recycling and crafting independent.
                 policy = policy.withRuntimePolicy(policy.journalEnabled(), policy.visibility(), false,
                         policy.recyclingEnabled(), policy.allowUnlearnedRecycling(),

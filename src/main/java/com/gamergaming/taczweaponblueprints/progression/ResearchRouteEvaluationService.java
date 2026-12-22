@@ -73,7 +73,10 @@ public final class ResearchRouteEvaluationService {
                         request.fingerprintContext(), printingAccess));
             }
 
-            if (request.directPathResearch()) {
+            if (request.directPathResearch() && request.selectedPolicy().learned()) {
+                policyEligible = false;
+                planningStatus = BlueprintResearchService.Status.ALREADY_LEARNED;
+            } else if (request.directPathResearch()) {
                 AccessCache accessCache = request.accessEvaluator()
                         .map(AccessCache::new).orElse(null);
                 ResearchPathUnlockPlanner.Result planned = ResearchPathUnlockPlanner.plan(

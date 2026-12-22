@@ -30,6 +30,7 @@ public final class ServerEvents {
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         MinecraftServer server = event.getServer();
+        com.gamergaming.taczweaponblueprints.research.designer.server.DesignerDeployment.start(server);
 
         TaCZWeaponBlueprints.LOGGER.info("Server starting, initializing BlueprintDataManager...");
         if (BlueprintDataManager.SERVER.initialize(server)) {
@@ -73,6 +74,7 @@ public final class ServerEvents {
         ResearchPointCombatTracker.clear();
         ResearchPointAwardBlueprintFacts.clearCurrentPublication();
         NetworkHandler.clearServerSyncState();
+        com.gamergaming.taczweaponblueprints.research.designer.server.DesignerDeployment.stop();
         BlueprintDataManager.SERVER.clear();
         BlueprintResearchDataManager.INSTANCE.clear();
         BlueprintLootDataManager.INSTANCE.clear();

@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.resource.research;
 
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchDefinitions;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -44,6 +46,9 @@ public final class BlueprintResearchSnapshot {
     }
     private final Sources sources;
     public Sources sources() { return sources; }
+    private final ResearchDefinitions definitions;
+    private final java.util.Set<ResourceLocation> projectProfiles;
+    public boolean hasProjects(ResourceLocation profile) { return projectProfiles.contains(profile); }
     private final ResearchDataSnapshot researchData;
     private final ResearchDomainSettings domainSettings;
     private final Map<ResourceLocation, BlueprintLootTag> tags;
@@ -77,6 +82,8 @@ public final class BlueprintResearchSnapshot {
                     techTreeProgressionByProfile,
             Map<ResourceLocation, TechTreeIndex> techTreeIndexes) {
         this.sources = new Sources(Map.of(), Map.of());
+        this.definitions = ResearchDefinitions.EMPTY;
+        this.projectProfiles = java.util.Set.of();
         this.researchData = ResearchDataSnapshot.EMPTY;
         this.domainSettings = ResearchDomainSettings.PROFILE_DEFAULTS;
         this.tags = immutableMap(tags);
@@ -97,15 +104,27 @@ public final class BlueprintResearchSnapshot {
         this.authoredBranches = Collections.unmodifiableMap(branches);
     }
 
+    public ResearchDefinitions definitions() { return definitions; }
+
+    public BlueprintResearchSnapshot withDefinitions(ResearchDefinitions definitions) {
+        definitions.projects().forEach((file, node) -> {
+            if (!profiles.containsKey(node.identity().profile())) {
+                throw new IllegalArgumentException("Unknown profile " + node.identity().profile() + " in project " + file);
+            }
+            node.cost().ifPresent(BlueprintResearchCost::validateForSnapshot);
+        });
+        return new BlueprintResearchSnapshot(this, researchData, domainSettings, sources, definitions);
+    }
+
     public ResearchDataSnapshot researchData() { return researchData; }
 
     public BlueprintResearchSnapshot withResearchData(ResearchDataSnapshot data) {
         return withResearchData(data, sources);
     }
 
-    BlueprintResearchSnapshot withResearchData(ResearchDataSnapshot data, Sources sources) {
+    public BlueprintResearchSnapshot withResearchData(ResearchDataSnapshot data, Sources sources) {
         java.util.Objects.requireNonNull(data).validateAgainst(this);
-        return new BlueprintResearchSnapshot(this, data, domainSettings, sources);
+        return new BlueprintResearchSnapshot(this, data, domainSettings, sources, definitions);
     }
 
     public ResearchDomainSettings domainSettings() { return domainSettings; }
@@ -113,7 +132,7 @@ public final class BlueprintResearchSnapshot {
     /** Retains the authored definitions and all indexes; only the final category gate changes. */
     public BlueprintResearchSnapshot withDomainSettings(ResearchDomainSettings settings) {
         java.util.Objects.requireNonNull(settings);
-        return domainSettings.equals(settings) ? this : new BlueprintResearchSnapshot(this, researchData, settings, sources);
+        return domainSettings.equals(settings) ? this : new BlueprintResearchSnapshot(this, researchData, settings, sources, definitions);
     }
 
     public BlueprintResearchProfile.DomainPolicy domainPolicy(ResourceLocation profileId, Domain domain) {
@@ -123,7 +142,10 @@ public final class BlueprintResearchSnapshot {
     }
 
     private BlueprintResearchSnapshot(BlueprintResearchSnapshot source, ResearchDataSnapshot data,
-            ResearchDomainSettings settings, Sources sources) {
+            ResearchDomainSettings settings, Sources sources, ResearchDefinitions definitions) {
+        this.definitions = definitions;
+        this.projectProfiles = definitions.projects().values().stream().map(n -> n.identity().profile())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
         this.sources = sources;
         this.researchData = data;
         this.domainSettings = settings;

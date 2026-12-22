@@ -3,6 +3,8 @@ package com.gamergaming.taczweaponblueprints.event;
 import com.gamergaming.taczweaponblueprints.TaCZWeaponBlueprints;
 import com.gamergaming.taczweaponblueprints.network.NetworkHandler;
 import com.gamergaming.taczweaponblueprints.resource.BlueprintDataManager;
+import com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionPolicyManager;
+import com.gamergaming.taczweaponblueprints.villager.stock.StockPublicationCoordinator;
 import com.gamergaming.taczweaponblueprints.resource.loot.BlueprintLootDataManager;
 import com.gamergaming.taczweaponblueprints.resource.award.ResearchPointAwardDataManager;
 import com.gamergaming.taczweaponblueprints.resource.research.BlueprintResearchDataManager;
@@ -38,6 +40,12 @@ public final class BlueprintResourceEvents {
         }
 
         boolean catalogUpdated = BlueprintDataManager.SERVER.initialize(event.getPlayerList().getServer());
+        if (!catalogUpdated && (!BlueprintResearchDataManager.INSTANCE.snapshot().definitions().isEmpty()
+                || StockPublicationCoordinator.hasCommittedResearchDefinitions())) {
+            // Abort before grants or player sync. The reload future restores the last committed inputs.
+            throw new IllegalStateException("Could not publish research projects. "
+                    + BlueprintProgressionPolicyManager.INSTANCE.lastFailure().orElse("Blueprint catalog unavailable"));
+        }
         BlueprintResearchDataManager.INSTANCE.logActiveProfileAudit();
         if (catalogUpdated) {
             event.getPlayers().forEach(player -> {

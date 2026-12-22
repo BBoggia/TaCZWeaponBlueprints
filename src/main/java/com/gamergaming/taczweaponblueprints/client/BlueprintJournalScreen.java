@@ -3,8 +3,10 @@ package com.gamergaming.taczweaponblueprints.client;
 import com.gamergaming.taczweaponblueprints.progression.currency.ResearchCurrencyText;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.gamergaming.taczweaponblueprints.item.BlueprintItem;
 import com.gamergaming.taczweaponblueprints.journal.BlueprintJournalEntry;
@@ -30,7 +32,6 @@ public final class BlueprintJournalScreen extends Screen {
     private static final int CONTROL_HEIGHT = 20;
     private static final int PANEL_PADDING = 10;
     private static final int WIDE_THRESHOLD = 520;
-    private static final int MAX_RECENT_DETAIL_MEMBERS = 8;
     private static final ResearchTreeGuidancePreference ONBOARDING_PREFERENCE =
             ResearchTreeGuidancePreference.client();
 
@@ -49,8 +50,8 @@ public final class BlueprintJournalScreen extends Screen {
     private Button previousButton;
     private Button nextButton;
     private Button backButton;
-    private Button guideButton;
-    private Button onboardingDismissButton;
+    private Button guideButton, locateButton;
+    private Button onboardingDismissButton, settingsButton;
     private BlueprintJournalQuery.StatusFilter status = BlueprintJournalQuery.StatusFilter.ALL;
     private BlueprintJournalQuery.SortOrder sort = BlueprintJournalQuery.SortOrder.CATALOG;
     private List<String> categories = List.of();
@@ -63,6 +64,10 @@ public final class BlueprintJournalScreen extends Screen {
     private boolean onboardingView;
     private int onboardingScroll;
     private int onboardingScrollMax;
+    private int detailScroll;
+    private int detailScrollMax;
+    private int detailNameHeight;
+    private final Map<ResourceLocation, String> recentNames = new HashMap<>();
     private boolean onboardingInitialized;
 
     private int panelX;
@@ -79,8 +84,16 @@ public final class BlueprintJournalScreen extends Screen {
 
     @Override
     protected void init() {
+        recentNames.clear();
+        detailScroll = detailScrollMax = 0;
         String previousSearch = searchBox == null ? "" : searchBox.getValue();
-        snapshot = ClientBlueprintJournal.snapshot();
+        var current = ClientBlueprintJournal.snapshot();
+        if (current != snapshot && selectedEntry != null) {
+            var id = selectedEntry.blueprintId();
+            selectedEntry = id.isEmpty() ? null : current.entries().stream()
+                    .filter(entry -> entry.blueprintId().equals(id)).findFirst().orElse(null);
+        }
+        snapshot = current;
         String previousCategory = selectedCategory();
         categories = BlueprintJournalQuery.categories(snapshot.entries());
         categoryIndex = categories.indexOf(previousCategory);
@@ -154,14 +167,30 @@ public final class BlueprintJournalScreen extends Screen {
         guideButton = addRenderableWidget(Button.builder(Component.literal("?"), ignored -> toggleOnboarding())
                 .bounds(panelX + panelWidth - PANEL_PADDING - 20, panelY + 5, 20, 20)
                 .build());
+        var locate = Component.translatable("gui.taczweaponblueprints.projects.locate");
+        int locateWidth = Math.min(panelWidth < 380 ? 72 : 108,font.width(locate)+12);
+        locateButton = addRenderableWidget(Button.builder(locate, ignored -> {
+            if (selectedEntry != null) selectedEntry.blueprintId().ifPresent(id -> TechTreeSheetScreen.openJournal(this,id));
+        }).bounds(guideButton.getX()-locateWidth-4,panelY+5,locateWidth,20).build());
+        updateLocateButton();
         guideButton.setTooltip(Tooltip.create(Component.translatable(
                 "gui.taczweaponblueprints.journal.onboarding.help")));
+        settingsButton = addRenderableWidget(Button.builder(
+                Component.translatable("gui.taczweaponblueprints.designer.library.settings"),
+                ignored -> minecraft.setScreen(new BlueprintSettingsScreen(this)))
+                .bounds(panelX + panelWidth / 2 + 4, panelBottom - 31, 100, CONTROL_HEIGHT).build());
         onboardingDismissButton = addRenderableWidget(Button.builder(
                 Component.translatable("gui.taczweaponblueprints.journal.onboarding.got_it"),
                 ignored -> dismissOnboarding())
-                .bounds(panelX + panelWidth / 2 - 50, panelBottom - 31, 100, CONTROL_HEIGHT)
+                .bounds(panelX + panelWidth / 2 - 104, panelBottom - 31, 100, CONTROL_HEIGHT)
                 .build());
         updateControlState();
+    }
+
+    private void updateLocateButton() {
+        locateButton.active = !TechTreeSheetScreen.spectatorMapBlocked(minecraft);
+        locateButton.setTooltip(Tooltip.create(locateButton.active ? locateButton.getMessage()
+                : ResearchMapPublication.label("spectator")));
     }
 
     private void updateControlState() {
@@ -182,6 +211,8 @@ public final class BlueprintJournalScreen extends Screen {
         backButton.visible = !onboardingView && compactDetails;
         backButton.active = !onboardingView && compactDetails;
         guideButton.visible = true;
+        locateButton.visible = !onboardingView && selectedEntry != null && selectedEntry.blueprintId().isPresent();
+        settingsButton.visible = settingsButton.active = onboardingView;
         onboardingDismissButton.visible = onboardingView;
         onboardingDismissButton.active = onboardingView;
         for (AbstractWidget row : rowWidgets) {
@@ -255,6 +286,7 @@ public final class BlueprintJournalScreen extends Screen {
                 .append(name)
                 .append(journalFragmentRowSuffix(entry));
         Button button = Button.builder(message, ignored -> {
+            detailScroll = 0;
             selectedEntry = entry;
             selectedHistory = null;
             selectedRecent = null;
@@ -277,6 +309,7 @@ public final class BlueprintJournalScreen extends Screen {
         Component message = Component.literal("[").append(status).append("] ")
                 .append(Component.literal(entry.blueprintId().toString()));
         Button button = Button.builder(message, ignored -> {
+            detailScroll = 0;
             selectedHistory = entry;
             selectedEntry = null;
             selectedRecent = null;
@@ -298,6 +331,7 @@ public final class BlueprintJournalScreen extends Screen {
                 recentName(entry.targetBlueprintId()),
                 entry.totalMemberCount());
         Button button = Button.builder(message, ignored -> {
+            detailScroll = 0;
             selectedRecent = entry;
             selectedEntry = null;
             selectedHistory = null;
@@ -329,12 +363,15 @@ public final class BlueprintJournalScreen extends Screen {
 
     @Override
     public void tick() {
+        if (locateButton.active == TechTreeSheetScreen.spectatorMapBlocked(minecraft)) updateLocateButton();
         if (searchBox.visible) {
             searchBox.tick();
         }
         BlueprintJournalSnapshot latest = ClientBlueprintJournal.snapshot();
         if (latest != snapshot) {
             snapshot = latest;
+            recentNames.clear();
+            detailScroll = detailScrollMax = 0;
             String previousCategory = selectedCategory();
             categories = BlueprintJournalQuery.categories(snapshot.entries());
             categoryIndex = categories.indexOf(previousCategory);
@@ -369,6 +406,13 @@ public final class BlueprintJournalScreen extends Screen {
             renderRowIcons(graphics);
             renderPagerLabel(graphics);
         }
+        if (!onboardingView && selectedEntry != null && selectedEntry.blueprintId().isPresent()
+                && minecraft.options.advancedItemTooltips && overDetails(mouseX, mouseY)
+                && mouseY >= panelY + 66 - detailScroll
+                && mouseY < panelY + 66 - detailScroll + detailNameHeight) {
+            graphics.renderTooltip(font, Component.literal(selectedEntry.blueprintId().orElseThrow().toString()),
+                    mouseX, mouseY);
+        }
     }
 
     private void renderHeader(GuiGraphics graphics) {
@@ -380,13 +424,13 @@ public final class BlueprintJournalScreen extends Screen {
         Component points = ClientResearchCurrency.text(
                 "gui.taczweaponblueprints.journal.points",
                 snapshot.researchPoints(), snapshot.pointCap());
-        int pointsRight = guideButton == null ? left + listWidth : guideButton.getX() - 4;
+        int pointsRight = guideButton == null ? left + listWidth : (locateButton.visible ? locateButton : guideButton).getX() - 4;
         if (left + font.width(title) + 6 > pointsRight - font.width(points)) {
             points = ClientResearchCurrency.text(
                     "gui.taczweaponblueprints.journal.points.compact",
                     snapshot.researchPoints(), snapshot.pointCap());
         }
-        graphics.drawString(font, points, pointsRight - font.width(points), panelY + 10, 0xFFE4C56A);
+        if (pointsRight-font.width(points)>left+font.width(title)) graphics.drawString(font, points, pointsRight - font.width(points), panelY + 10, 0xFFE4C56A);
         var currencyIcon=ClientResearchCurrency.icon();
         if(!currencyIcon.isEmpty() && pointsRight-font.width(points)-18>left+font.width(title)) graphics.renderItem(currencyIcon,pointsRight-font.width(points)-18,panelY+6);
 
@@ -416,16 +460,19 @@ public final class BlueprintJournalScreen extends Screen {
                 "gui.taczweaponblueprints.journal.onboarding.title");
         graphics.drawString(font, heading, textX, line, 0xFFE4C56A);
         line += font.lineHeight + 5;
-        Component intro = Component.translatable(
-                "gui.taczweaponblueprints.journal.onboarding.intro");
-        graphics.drawWordWrap(font, intro, textX, line, textWidth, 0xFFCCCCCC);
-        line += Math.max(1, font.split(intro, textWidth).size()) * font.lineHeight + 5;
 
         BlueprintOnboardingPlan plan = onboardingPlan();
+        boolean optional = false;
         for (BlueprintOnboardingPlan.Step step : plan.steps()) {
-            Component label = ClientResearchCurrency.text(
-                    "gui.taczweaponblueprints.journal.onboarding.step." + step.key());
-            Component rendered = Component.literal(onboardingPrefix(step.state()) + " ").append(label);
+            if (!optional && step.state() == BlueprintOnboardingPlan.State.OPTIONAL) {
+                optional = true;
+                line = detailText(graphics, textX, line + 6, textWidth,
+                        Component.translatable("gui.taczweaponblueprints.journal.onboarding.state.optional"),
+                        0xFFE4C56A) + 2;
+            }
+            Component label = onboardingStep(step.key());
+            Component rendered = step.state() == BlueprintOnboardingPlan.State.INFO ? label
+                    : Component.literal(onboardingPrefix(step.state()) + " ").append(label);
             int color = onboardingColor(step.state());
             graphics.drawWordWrap(font, rendered, textX, line, textWidth, color);
             line += Math.max(1, font.split(rendered, textWidth).size()) * font.lineHeight + 2;
@@ -459,10 +506,11 @@ public final class BlueprintJournalScreen extends Screen {
 
     private static String onboardingPrefix(BlueprintOnboardingPlan.State state) {
         return switch (state) {
-            case COMPLETE -> "[x]";
-            case CURRENT -> "->";
-            case LATER -> "[ ]";
-            case OPTIONAL -> "[+]";
+            case COMPLETE -> "✓";
+            case CURRENT -> "→";
+            case LATER -> "□";
+            case OPTIONAL -> "◇";
+            case INFO -> "";
         };
     }
 
@@ -472,6 +520,7 @@ public final class BlueprintJournalScreen extends Screen {
             case CURRENT -> 0xFFE4C56A;
             case LATER -> 0xFFAAAAAA;
             case OPTIONAL -> 0xFF63C5DA;
+            case INFO -> 0xFFCCCCCC;
         };
     }
 
@@ -535,24 +584,50 @@ public final class BlueprintJournalScreen extends Screen {
                 font,
                 Component.translatable("gui.taczweaponblueprints.journal.details"),
                 x + 8, panelY + 48, 0xFFFFFFFF);
-        int contentBottom = compact ? panelBottom - 34 : panelBottom - PANEL_PADDING - 1;
-        graphics.enableScissor(x + 1, panelY + 62, x + detailWidth - 1, contentBottom);
+        int top = panelY + 62;
+        int bottom = detailBottom();
+        int y = top + 4 - detailScroll;
+        int end;
+        graphics.enableScissor(x + 1, top, x + detailWidth - 1, bottom);
         if (selectedEntry != null) {
-            renderEntryDetails(graphics, x + 8, panelY + 66, detailWidth - 16, selectedEntry);
+            end = renderEntryDetails(graphics, x + 8, y, detailWidth - 16, selectedEntry);
         } else if (selectedHistory != null) {
-            renderHistoryDetails(graphics, x + 8, panelY + 66, detailWidth - 16, selectedHistory);
+            end = renderHistoryDetails(graphics, x + 8, y, detailWidth - 16, selectedHistory);
         } else if (selectedRecent != null) {
-            renderRecentDetails(graphics, x + 8, panelY + 66, detailWidth - 16, selectedRecent);
+            end = renderRecentDetails(graphics, x + 8, y, detailWidth - 16, selectedRecent);
         } else {
-            graphics.drawWordWrap(
-                    font,
-                    Component.translatable("gui.taczweaponblueprints.journal.details.hint"),
-                    x + 8, panelY + 66, detailWidth - 16, 0xFFAAAAAA);
+            detailScroll = 0;
+            end = detailText(graphics, x + 8, top + 4, detailWidth - 16,
+                    Component.translatable("gui.taczweaponblueprints.journal.details.hint"), 0xFFAAAAAA);
         }
         graphics.disableScissor();
+        detailScrollMax = Math.max(0, end + detailScroll + 4 - bottom);
+        detailScroll = Math.min(detailScroll, detailScrollMax);
+        int track = bottom - top;
+        if (detailScrollMax > 0 && track > 0) {
+            int thumb = Math.min(track, Math.max(12, track * track / (track + detailScrollMax)));
+            int thumbY = top + (track - thumb) * detailScroll / detailScrollMax;
+            graphics.fill(x + detailWidth - 4, thumbY, x + detailWidth - 2, thumbY + thumb, 0xFFAAAAAA);
+        }
     }
 
-    private void renderEntryDetails(
+    private int detailBottom() {
+        return panelWidth < WIDE_THRESHOLD ? panelBottom - 34 : panelBottom - PANEL_PADDING - 1;
+    }
+
+    private boolean overDetails(double mouseX, double mouseY) {
+        int left = panelX + PANEL_PADDING + (compactDetailsOpen() ? 0 : PANEL_PADDING + listWidth);
+        return !onboardingView && (panelWidth >= WIDE_THRESHOLD || compactDetailsOpen())
+                && mouseX >= left && mouseX < panelX + panelWidth - PANEL_PADDING
+                && mouseY >= panelY + 62 && mouseY < detailBottom();
+    }
+
+    private int detailText(GuiGraphics graphics, int x, int y, int width, Component text, int color) {
+        graphics.drawWordWrap(font, text, x, y, width, color);
+        return y + Math.max(1, font.split(text, width).size()) * font.lineHeight + 2;
+    }
+
+    private int renderEntryDetails(
             GuiGraphics graphics,
             int x,
             int y,
@@ -567,22 +642,12 @@ public final class BlueprintJournalScreen extends Screen {
         Component name = entryName(entry);
         int nameWidth = detailWidth - (textX - x);
         graphics.drawWordWrap(font, name, textX, y + 2, nameWidth, 0xFFFFFFFF);
-        int nameHeight = Math.max(18, font.split(name, nameWidth).size() * font.lineHeight);
-        int line = y + nameHeight + 5;
-        line = detailLine(graphics, x, line, detailWidth,
-                Component.translatable("gui.taczweaponblueprints.journal.detail.status"), statusName(entry));
-        line = detailLine(graphics, x, line, detailWidth,
-                Component.translatable("gui.taczweaponblueprints.journal.detail.visibility"), visibilityName(entry.visibility()));
-        if (entry.itemType().isPresent()) {
-            line = detailLine(graphics, x, line, detailWidth,
-                    Component.translatable("gui.taczweaponblueprints.journal.detail.category"),
-                    categoryName(entry.itemType().orElseThrow()));
-        }
-        if (entry.blueprintId().isPresent()) {
-            line = detailLine(graphics, x, line, detailWidth,
-                    Component.translatable("gui.taczweaponblueprints.journal.detail.id"),
-                    Component.literal(entry.blueprintId().orElseThrow().toString()));
-        }
+        detailNameHeight = Math.max(18, font.split(name, nameWidth).size() * font.lineHeight + 2);
+        Component summary = entry.itemType().isPresent()
+                ? Component.translatable("gui.taczweaponblueprints.journal.detail.summary",
+                        categoryName(entry.itemType().orElseThrow()), statusName(entry))
+                : statusName(entry);
+        int line = detailText(graphics, x, y + detailNameHeight + 3, detailWidth, summary, 0xFFAAAAAA) + 4;
         if (entry.craftingAccess().isPresent()) {
             line = detailLine(
                     graphics,
@@ -610,37 +675,23 @@ public final class BlueprintJournalScreen extends Screen {
                             progress.displayedArchived(),
                             progress.threshold()));
         }
-        if (entry.researchPointCost() > 0 || entry.researchable()) {
-            line += 4;
-            graphics.drawString(font,
-                    Component.translatable("gui.taczweaponblueprints.journal.research"),
-                    x, line, 0xFFE4C56A);
-            line += font.lineHeight + 2;
-            line = detailLine(graphics, x, line, detailWidth,
-                    Component.translatable("gui.taczweaponblueprints.journal.detail.point_cost"),
-                    Component.literal(Integer.toString(entry.researchPointCost())));
-            line = detailLine(graphics, x, line, detailWidth,
-                    Component.translatable("gui.taczweaponblueprints.journal.detail.ingredients"),
-                    Component.literal(Integer.toString(entry.ingredientTypeCount())));
-            line = detailLine(graphics, x, line, detailWidth,
-                    Component.translatable("gui.taczweaponblueprints.journal.detail.prerequisites"),
-                    earlierResearchRequired() ? Component.literal(Integer.toString(entry.prerequisiteCount()))
-                            : Component.translatable("gui.taczweaponblueprints.journal.detail.optional"));
-            if (entry.visibility().revealsExactPolicy()) {
-                line = detailLine(graphics, x, line, detailWidth,
-                        Component.translatable("gui.taczweaponblueprints.journal.detail.points_available"),
-                        yesNo(entry.canAffordPoints()));
+        var research = BlueprintJournalDetails.research(entry, earlierResearchRequired());
+        if (!research.isEmpty()) {
+            line = detailText(graphics, x, line + 4, detailWidth,
+                    Component.translatable("gui.taczweaponblueprints.journal.research"), 0xFFE4C56A);
+            for (Component fact : research) {
+                line = detailText(graphics, x, line, detailWidth, fact, 0xFFFFFFFF);
             }
         }
         if (entry.recyclingValue() > 0) {
-            line += font.lineHeight + 6;
-            detailLine(graphics, x, line, detailWidth,
+            line = detailLine(graphics, x, line + 4, detailWidth,
                     Component.translatable("gui.taczweaponblueprints.journal.detail.recycling_value"),
-                    Component.literal(Integer.toString(entry.recyclingValue())));
+                    BlueprintJournalDetails.currencyAmount(entry.recyclingValue()));
         }
+        return line;
     }
 
-    private void renderHistoryDetails(
+    private int renderHistoryDetails(
             GuiGraphics graphics,
             int x,
             int y,
@@ -652,14 +703,14 @@ public final class BlueprintJournalScreen extends Screen {
         line = detailLine(graphics, x, line, detailWidth,
                 Component.translatable("gui.taczweaponblueprints.journal.detail.id"),
                 Component.literal(entry.blueprintId().toString()));
-        detailLine(graphics, x, line, detailWidth,
+        return detailLine(graphics, x, line, detailWidth,
                 Component.translatable("gui.taczweaponblueprints.journal.detail.status"),
                 ClientResearchCurrency.text(entry.learned()
                         ? "gui.taczweaponblueprints.journal.status.learned"
                         : "gui.taczweaponblueprints.journal.status.discovered"));
     }
 
-    private void renderRecentDetails(
+    private int renderRecentDetails(
             GuiGraphics graphics,
             int x,
             int y,
@@ -673,17 +724,10 @@ public final class BlueprintJournalScreen extends Screen {
         line = detailLine(graphics, x, line, detailWidth,
                 Component.translatable("gui.taczweaponblueprints.journal.recent.source"),
                 recentSourceName(entry));
-        line = detailLine(graphics, x, line, detailWidth,
-                Component.translatable("gui.taczweaponblueprints.journal.recent.unlocked"),
-                Component.literal(Integer.toString(entry.totalMemberCount())));
-        line += 4;
-        graphics.drawString(font,
-                Component.translatable("gui.taczweaponblueprints.journal.recent.members"),
-                x, line, 0xFFCCCCCC);
-        line += font.lineHeight + 2;
-        List<ResourceLocation> displayedMembers = entry.memberBlueprintIds().stream()
-                .limit(MAX_RECENT_DETAIL_MEMBERS)
-                .toList();
+        line = detailText(graphics, x, line + 4, detailWidth,
+                Component.translatable("gui.taczweaponblueprints.journal.recent.heading", entry.totalMemberCount()),
+                0xFFE4C56A);
+        List<ResourceLocation> displayedMembers = entry.memberBlueprintIds();
         for (ResourceLocation member : displayedMembers) {
             Component memberName = Component.literal("• ").append(Component.literal(recentName(member)));
             graphics.drawWordWrap(font, memberName, x, line, detailWidth, 0xFFFFFFFF);
@@ -694,8 +738,9 @@ public final class BlueprintJournalScreen extends Screen {
             Component more = Component.translatable(
                     "gui.taczweaponblueprints.journal.recent.more",
                     undisplayed);
-            graphics.drawWordWrap(font, more, x, line, detailWidth, 0xFFAAAAAA);
+            line = detailText(graphics, x, line, detailWidth, more, 0xFFAAAAAA);
         }
+        return line;
     }
 
     private int detailLine(
@@ -731,7 +776,9 @@ public final class BlueprintJournalScreen extends Screen {
                 .orElse(Component.empty());
     }
 
-    private String resolvedName(BlueprintJournalEntry entry) {
+    private String resolvedName(BlueprintJournalEntry entry) { return displayName(entry); }
+
+    static String displayName(BlueprintJournalEntry entry) {
         String resolved = entry.nameKey().map(key -> ClientResearchCurrency.text(key).getString()).orElse("");
         if (entry.itemType().isEmpty()) {
             return resolved;
@@ -802,6 +849,10 @@ public final class BlueprintJournalScreen extends Screen {
         if (id == null) {
             return "";
         }
+        return recentNames.computeIfAbsent(id, this::resolveRecentName);
+    }
+
+    private String resolveRecentName(ResourceLocation id) {
         return snapshot.entries().stream()
                 .filter(entry -> entry.blueprintId().filter(id::equals).isPresent())
                 .findFirst()
@@ -831,7 +882,7 @@ public final class BlueprintJournalScreen extends Screen {
         };
     }
 
-    private Component categoryName(String category) {
+    static Component categoryName(String category) {
         String normalized = category.toLowerCase(Locale.ROOT);
         String fallback = normalized.isEmpty()
                 ? normalized
@@ -864,15 +915,21 @@ public final class BlueprintJournalScreen extends Screen {
                         "gui.taczweaponblueprints.journal.detail.category_narration",
                         categoryName(selectedEntry.itemType().orElseThrow())));
             }
-            if (selectedEntry.researchPointCost() > 0 || selectedEntry.researchable()) {
-                Component research = earlierResearchRequired()
-                        ? Component.translatable("gui.taczweaponblueprints.journal.detail.research_narration",
-                                selectedEntry.researchPointCost(), selectedEntry.ingredientTypeCount(),
-                                selectedEntry.prerequisiteCount(), yesNo(selectedEntry.canAffordPoints()))
-                        : Component.translatable("gui.taczweaponblueprints.journal.detail.optional_narration",
-                                selectedEntry.researchPointCost(), selectedEntry.ingredientTypeCount(),
-                                yesNo(selectedEntry.canAffordPoints()));
-                narration = narration.copy().append(Component.literal(" ")).append(research);
+            var research = BlueprintJournalDetails.research(selectedEntry, earlierResearchRequired());
+            if (!research.isEmpty()) {
+                narration = narration.copy().append(" ").append(Component.translatable(
+                        "gui.taczweaponblueprints.journal.research"));
+                for (Component fact : research) narration = narration.copy().append(". ").append(fact);
+                if (selectedEntry.researchPointCost() > 0 && selectedEntry.visibility().revealsExactPolicy()
+                        && selectedEntry.canAffordPoints()) {
+                    narration = narration.copy().append(". ").append(Component.translatable(
+                            "gui.taczweaponblueprints.journal.detail.affordable"));
+                }
+            }
+            if (selectedEntry.recyclingValue() > 0) {
+                narration = narration.copy().append(". ").append(Component.translatable(
+                        "gui.taczweaponblueprints.journal.detail.recycling_value")).append(" ")
+                        .append(BlueprintJournalDetails.currencyAmount(selectedEntry.recyclingValue()));
             }
             if (selectedEntry.fragmentProgress().isPresent()) {
                 BlueprintJournalEntry.FragmentProgress progress =
@@ -929,10 +986,27 @@ public final class BlueprintJournalScreen extends Screen {
     }
 
     private BlueprintOnboardingPlan onboardingPlan() {
-        if (researchDisabled()) return BlueprintOnboardingPlan.researchDisabled();
-        return BlueprintOnboardingPlan.from(
-                snapshot, ClientResearchPointPresentationState.help(), ClientResearchCurrency.current().map(p -> p.dataSettings().behavior())
-                        .orElse(com.gamergaming.taczweaponblueprints.resource.research.ResearchDataPolicy.Behavior.LEGACY_CURRENCY));
+        var config = com.gamergaming.taczweaponblueprints.init.ModConfigs.BLUEPRINT;
+        var rules = config.progressionSnapshot();
+        if (researchDisabled() || !rules.researchEnabled() || !rules.blueprintsEnabled())
+            return BlueprintOnboardingPlan.researchDisabled();
+        var trades = config.villagerSettings();
+        var data = ClientResearchCurrency.current().map(p -> p.dataSettings().behavior())
+                .orElseGet(() -> config.dataSettings().behavior());
+        var options = new BlueprintOnboardingPlan.Options(rules.researchCostMode().pointsEnabled(),
+                ClientConnectionEvents.portableResearch(), data, trades.gunsmith(), trades.researcher());
+        return BlueprintOnboardingPlan.build(snapshot, ClientResearchPointPresentationState.help(), options);
+    }
+
+    private Component onboardingStep(String key) {
+        if (key.equals("portable")) {
+            var binding = BlueprintJournalKeyMappings.OPEN_JOURNAL;
+            return binding.isUnbound()
+                    ? Component.translatable("gui.taczweaponblueprints.journal.onboarding.step.bind")
+                    : Component.translatable("gui.taczweaponblueprints.journal.onboarding.step.portable",
+                            binding.getTranslatedKeyMessage());
+        }
+        return ClientResearchCurrency.text("gui.taczweaponblueprints.journal.onboarding.step." + key);
     }
 
     private Component onboardingNarration() {
@@ -940,12 +1014,20 @@ public final class BlueprintJournalScreen extends Screen {
         var narration = Component.translatable(
                 "gui.taczweaponblueprints.journal.onboarding.narration");
         for (BlueprintOnboardingPlan.Step step : plan.steps()) {
+            if (step.state() == BlueprintOnboardingPlan.State.INFO) {
+                narration.append(" ").append(onboardingStep(step.key()));
+                continue;
+            }
             narration.append(Component.literal(" ")).append(Component.translatable(
                     "gui.taczweaponblueprints.journal.onboarding.step.narration",
                     Component.translatable("gui.taczweaponblueprints.journal.onboarding.state."
                             + step.state().name().toLowerCase(Locale.ROOT)),
-                    ClientResearchCurrency.text("gui.taczweaponblueprints.journal.onboarding.step."
-                            + step.key())));
+                    onboardingStep(step.key())));
+        }
+        for (var help : plan.earningHelp()) {
+            narration.append(" ").append(ClientResearchCurrency.text(
+                    "gui.taczweaponblueprints.journal.onboarding.earning",
+                    ClientResearchCurrency.text(help.nameKey()), help.points()));
         }
         return narration;
     }
@@ -957,7 +1039,12 @@ public final class BlueprintJournalScreen extends Screen {
             onboardingScroll = net.minecraft.util.Mth.clamp(onboardingScroll - (int)Math.signum(delta) * 24, 0, onboardingScrollMax);
             return true;
         }
-        if (!compactDetailsOpen()
+        if (detailScrollMax > 0 && delta != 0 && overDetails(mouseX, mouseY)) {
+            detailScroll = net.minecraft.util.Mth.clamp(detailScroll - (int) Math.signum(delta) * 24,
+                    0, detailScrollMax);
+            return true;
+        }
+        if (!onboardingView && !compactDetailsOpen()
                 && mouseX >= panelX + PANEL_PADDING
                 && mouseX <= panelX + PANEL_PADDING + listWidth
                 && mouseY >= listTop
@@ -975,6 +1062,13 @@ public final class BlueprintJournalScreen extends Screen {
             int page = Math.max(24, panelBottom - panelY - 96);
             onboardingScroll = keyCode == 268 ? 0 : keyCode == 269 ? onboardingScrollMax
                     : net.minecraft.util.Mth.clamp(onboardingScroll + (keyCode == 266 ? -page : page), 0, onboardingScrollMax);
+            return true;
+        }
+        if (!onboardingView && (panelWidth >= WIDE_THRESHOLD || compactDetailsOpen())
+                && detailScrollMax > 0 && !searchBox.isFocused() && keyCode >= 266 && keyCode <= 269) {
+            int page = Math.max(24, detailBottom() - panelY - 74);
+            detailScroll = keyCode == 268 ? 0 : keyCode == 269 ? detailScrollMax
+                    : net.minecraft.util.Mth.clamp(detailScroll + (keyCode == 266 ? -page : page), 0, detailScrollMax);
             return true;
         }
         if (keyCode == 256 && onboardingView) {

@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/squad_support",
+  "kind": "project",
+  "display": {
+    "name": "Squad Support",
+    "icon": "minecraft:iron_bars",
+    "description": "Learn the RPK and FN EVOLYS for sustained fire."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:support",
+    "rank": 1
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:rpk"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:fn_evolys"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/field_basics"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 20,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 10
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 8
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

@@ -50,7 +50,7 @@ class ResearchSheetSelectionTest {
         assertTrue(state.acceptResearch(1, Optional.of(A), true).isEmpty());
         assertTrue(state.researching());
         assertEquals(Optional.of(true), state.acceptResearch(2, Optional.of(A), false));
-        assertEquals(Optional.of(A), state.selected()); assertTrue(state.confirmed());
+        assertEquals(Optional.of(A), state.selected()); assertFalse(state.confirmed()); assertTrue(state.failed());
     }
 
     @Test void switchingDomainsDiscardsDelayedSelectionAndPurchaseFeedback() {
@@ -65,5 +65,36 @@ class ResearchSheetSelectionTest {
         assertEquals(Optional.of(false), state.acceptResearch(2, Optional.of(A), true));
         assertFalse(state.researching());
         assertTrue(state.selected().isEmpty());
+    }
+
+    @Test void lostRepliesStopCheckingAndLateRepliesCannotRestoreConsent() {
+        var state = new ResearchSheetSelection();
+        state.choose(A);
+        state.sentSelection(1);
+        assertTrue(ResearchSheetReadiness.checking(state.checking(),state.selected(),A));
+        assertFalse(ResearchSheetReadiness.checking(state.checking(),state.selected(),B));
+        for (int tick=0; tick<99; tick++) assertFalse(state.expire(false));
+        assertTrue(state.expire(false));
+        assertFalse(state.checking());
+        assertTrue(state.failed());
+        assertFalse(state.acceptSelection(1,Optional.of(A),true));
+        state = confirmed();
+        state.sentResearch(2);
+        for (int tick=0; tick<200; tick++) state.expire(true);
+        assertFalse(state.researching());
+        assertFalse(state.confirmed());
+        assertTrue(state.acceptResearch(2,Optional.of(A),true).isEmpty());
+    }
+
+    @Test void oldPaymentTimeoutCannotInvalidateTheNewProfileSelection() {
+        var state = confirmed();
+        state.sentResearch(2);
+        state.clear();
+        state.choose(B);
+        for (int i = 0; i < 201; i++) assertFalse(state.expire(false));
+        assertFalse(state.researching());
+        assertFalse(state.failed());
+        assertTrue(state.acceptResearch(2, Optional.of(A), true).isEmpty());
+        assertEquals(Optional.of(B),state.selected());
     }
 }

@@ -29,7 +29,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public class NetworkHandler {
-    public static final String PROTOCOL_VERSION = "71";
+    public static final String PROTOCOL_VERSION = "78";
     // A random per-server seed prevents a partial chunk set from an earlier
     // connection being mistaken for a new sync after reconnecting.
     private static final AtomicLong SYNC_SEQUENCE =
@@ -189,12 +189,24 @@ public class NetworkHandler {
         INSTANCE.registerMessage(id++, DesignerCaptureRequestPacket.class,
                 DesignerCaptureRequestPacket::toBytes, DesignerCaptureRequestPacket::new,
                 DesignerCaptureRequestPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        INSTANCE.registerMessage(id++, DesignerApplyRequestPacket.class,
+                DesignerApplyRequestPacket::toBytes, DesignerApplyRequestPacket::new,
+                DesignerApplyRequestPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(id++, DesignerCaptureReplyPacket.class,
                 DesignerCaptureReplyPacket::toBytes, DesignerCaptureReplyPacket::new,
                 DesignerCaptureReplyPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        INSTANCE.registerMessage(id++, DesignerApplyReplyPacket.class,
+                DesignerApplyReplyPacket::toBytes, DesignerApplyReplyPacket::new,
+                DesignerApplyReplyPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(id++, ResearchMaterialPageRequestPacket.class,
                 ResearchMaterialPageRequestPacket::toBytes, ResearchMaterialPageRequestPacket::new,
                 ResearchMaterialPageRequestPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        INSTANCE.registerMessage(id++, ProjectQuery.class,
+                ProjectQuery::toBytes, ProjectQuery::new, ProjectQuery::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        INSTANCE.registerMessage(id++, ProjectPage.class,
+                ProjectPage::toBytes, ProjectPage::new, ProjectPage::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(id++, SyncVillagerTradeStatusPacket.class,
                 SyncVillagerTradeStatusPacket::toBytes, SyncVillagerTradeStatusPacket::new,
                 SyncVillagerTradeStatusPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
@@ -404,8 +416,14 @@ public class NetworkHandler {
         }
     }
 
+    public static void closeResearchMap(ServerPlayer player,
+            com.gamergaming.taczweaponblueprints.menu.ResearchBenchMenu menu) {
+        ProjectExchange.close(player,menu);
+    }
+
     public static void clearPlayerSyncState(ServerPlayer player) {
         if (player != null) {
+            ProjectExchange.disconnect(player);
             LAST_SENT_RESEARCH_TREES.remove(player.getUUID());
             LAST_SENT_RESEARCH_GENERATIONS.remove(player.getUUID());
         }
@@ -419,6 +437,7 @@ public class NetworkHandler {
 
     /** Clears publication state that belongs to the server instance being stopped. */
     public static void clearServerSyncState() {
+        ProjectExchange.stop();
         LAST_SENT_RESEARCH_TREES.clear();
         LAST_SENT_RESEARCH_GENERATIONS.clear();
         com.gamergaming.taczweaponblueprints.menu.ResearchPlanningAdmission.clear();
@@ -483,6 +502,9 @@ public class NetworkHandler {
                 : playerPublication.tree();
         boolean sendTree = !reuseKnownTree && (forceTree || !tree.equals(previousTree));
         long generation = SYNC_SEQUENCE.incrementAndGet();
+        // Give the client the new disclosure scope before the journal/tree chunks arrive.
+        // Only an unchanged scope permits keeping the previous map on screen meanwhile.
+        ProjectExchange.announce(player,generation,snapshot,tree);
         SyncBlueprintJournalPacket.split(snapshot, generation, !sendTree)
                 .forEach(packet -> INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), packet));
         if (sendTree) {

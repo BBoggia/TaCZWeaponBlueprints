@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "workshop:dagger_training",
+  "kind": "project",
+  "display": {
+    "name": "Dagger Training",
+    "icon": "minecraft:book"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "workshop:training",
+    "rank": 0
+  },
+  "grants": [
+    {
+      "type": "permission",
+      "id": "workshop:dagger"
+    }
+  ],
+  "cost": {
+    "points": 8,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 4
+      }
+    ]
+  }
+}

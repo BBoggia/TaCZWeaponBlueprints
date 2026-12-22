@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Set;
 
 import com.gamergaming.taczweaponblueprints.TaCZWeaponBlueprints;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchCatalogInputs;
+import com.gamergaming.taczweaponblueprints.research.catalog.ResearchDefinitions;
 import com.gamergaming.taczweaponblueprints.item.BlueprintData;
 import com.gamergaming.taczweaponblueprints.item.BlueprintKind;
 import com.gamergaming.taczweaponblueprints.capabilities.IPlayerRecipeData;
@@ -62,6 +64,8 @@ public class BlueprintDataManager {
      * observe a partially populated map during a login or resource reload.
      */
     private volatile CatalogSnapshot catalogSnapshot = CatalogSnapshot.EMPTY;
+    // Only the exact committed resource instance may suspend a stale binding during recovery.
+    private volatile ResearchDefinitions recoveryDefinitions;
 
     private BlueprintDataManager() { }
 
@@ -69,7 +73,30 @@ public class BlueprintDataManager {
         return FMLEnvironment.dist == Dist.CLIENT ? CLIENT : SERVER;
     }
 
+    /** Keep the same source data as the committed research resources, even after a late sync failure. */
+    public Runnable captureServerRollback() {
+        if (this != SERVER) throw new IllegalStateException("Only server catalogs participate in reloads");
+        var saved = catalogSnapshot;
+        var definitions = BlueprintResearchDataManager.INSTANCE.snapshot().definitions();
+        var associations = BlueprintAmmoAssociationManager.INSTANCE.snapshotForCatalogRevision(saved.revision());
+        var evidence = AutomaticWeaponEvidenceManager.INSTANCE.publication();
+        var restorePolicy = BlueprintProgressionPolicyManager.INSTANCE.captureRollback();
+        return () -> {
+            recoveryDefinitions = definitions;
+            restorePolicy.run();
+            if (catalogSnapshot == saved) return;
+            long revision = PublicationRevision.next(catalogSnapshot.revision());
+            catalogSnapshot = new CatalogSnapshot(saved.blueprints(), saved.recipeToBlueprint(), saved.nativeRecipes(), revision);
+            associations.ifPresent(value ->
+                    BlueprintAmmoAssociationManager.INSTANCE.restoreAfterAbortedReload(value, revision));
+            if (evidence.readyForCatalogRevision(saved.revision())) {
+                AutomaticWeaponEvidenceManager.INSTANCE.restoreAfterAbortedReload(evidence.snapshot(), revision);
+            }
+        };
+    }
+
     public boolean initialize(MinecraftServer server) {
+        recoveryDefinitions = null;
         TaCZWeaponBlueprints.LOGGER.info("Initializing blueprint catalog from TaCZ recipes");
 
         CommonAssetsManager assetsManager = CommonAssetsManager.getInstance();
@@ -149,7 +176,19 @@ public class BlueprintDataManager {
                 AutomaticWeaponPlacementCandidateManager.INSTANCE.publication(),
                 AutomaticWeaponEvidenceManager.INSTANCE.publication(),
                 BlueprintAmmoAssociationManager.INSTANCE.publication(),
-                ModConfigs.BLUEPRINT.researchFeatureSnapshot());
+                ModConfigs.BLUEPRINT.researchFeatureSnapshot(),
+                () -> {
+                    var access = ModConfigs.BLUEPRINT.accessSnapshot();
+                    var definitions = research.snapshot().definitions();
+                    return new ResearchCatalogInputs(
+                            ModConfigs.BLUEPRINT.progressionSnapshot(), getRecipeToBlueprintMap(),
+                            ResearchRecipeOutputs.capture(definitions),
+                            ModConfigs.BLUEPRINT::isItemBlacklisted,
+                            id -> access.isProgressionExempt(id, catalog.blueprints().get(id)),
+                            definitions == recoveryDefinitions,
+                            definitions.unlocks().isEmpty() ? Map.of() : nativeRecipes(catalog.revision()).routes(
+                                    net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer().getRecipeManager(), false));
+                });
     }
 
     /**
@@ -232,7 +271,7 @@ public class BlueprintDataManager {
                 if (!resolution.isSuccess()) {
                     // Never route a failed managed lookup or a duplicate alias around its policy.
                     if (resolution.skipReason() == SkipReason.UNSUPPORTED_OUTPUT
-                            && nativeRecipes.capture(recipe.getId(), recipe)) {
+                            && nativeRecipes.stage(recipe.getId(), recipe)) {
                         diagnostics.nativeCount++;
                         continue;
                     }
@@ -415,6 +454,7 @@ public class BlueprintDataManager {
 
     /** Clears this side's catalog at a connection or server-lifecycle boundary. */
     public void clear() {
+        recoveryDefinitions = null;
         catalogSnapshot = CatalogSnapshot.EMPTY;
         invalidateServerEvidenceAfterDirectCatalogReplacement();
     }

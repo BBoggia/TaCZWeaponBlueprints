@@ -18,6 +18,19 @@ import static com.gamergaming.taczweaponblueprints.research.designer.DesignerVal
 public final class ResearchDesignerCaptureService {
     private ResearchDesignerCaptureService() {}
     public static ResearchDesignerCapture capture(MinecraftServer server, UUID session) {
+        return prepare(server,session).finish();
+    }
+    record Prepared(UUID session, JsonObject revisions, JsonObject context, Object identity) {
+        ResearchDesignerCapture finish(){return ResearchDesignerCapture.create(session,revisions,context);}
+        boolean current(MinecraftServer server) {
+            var live=ProgressionPolicyAccessService.acquire(ProgressionPolicyAccessService.Mode.CURRENT_ONLY).orElseThrow();
+            return identity.equals(live.revisionIdentity())
+                    && live.profileId().toString().equals(context.get("profile_id").getAsString())
+                    && context.get("settings").equals(settings())
+                    && context.get("registry_facts").equals(registryFacts(server,context,live));
+        }
+    }
+    static Prepared prepare(MinecraftServer server,UUID session) {
         if (!server.isSameThread()) throw new IllegalStateException("Capture must run on the server thread");
         for (int attempt = 0; attempt < 2; attempt++) {
             var c = ProgressionPolicyAccessService.acquire(ProgressionPolicyAccessService.Mode.CURRENT_ONLY)
@@ -44,7 +57,7 @@ public final class ResearchDesignerCaptureService {
             revisions.addProperty("research", c.research().revision()); revisions.addProperty("automatic", c.automatic().revision());
             revisions.addProperty("config", DesignerFingerprint.of(settings)); revisions.addProperty("access", DesignerFingerprint.of(evidence(access)));
             revisions.addProperty("tags", DesignerFingerprint.of(facts));
-            return ResearchDesignerCapture.create(session, revisions, context);
+            return new Prepared(session,revisions,context,c.revisionIdentity());
         }
         throw new IllegalStateException("Research data changed during capture; retry capture");
     }
@@ -74,6 +87,10 @@ public final class ResearchDesignerCaptureService {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static JsonObject registryFacts(MinecraftServer server, JsonObject context, ProgressionPolicyAccessService.Context c) {
         var facts = new JsonObject(); var recipes = new JsonObject();
+        var nativeRecipes = com.gamergaming.taczweaponblueprints.resource.BlueprintDataManager.SERVER
+                .nativeRecipes(c.catalog().revision());
+        var routes = nativeRecipes.routes(server.getRecipeManager(), true);
+        if (!routes.isEmpty()) facts.add("workbench_routes", DesignerWorkbenchRoutes.encode(routes));
         for (var entry : new TreeMap<>(c.catalog().blueprints()).entrySet()) {
             var data = entry.getValue(); var recipe = data.getRecipe();
             if (recipe == null || data.getRecipeId() == null) throw new IllegalStateException("Catalog recipe is unavailable");
@@ -90,6 +107,17 @@ public final class ResearchDesignerCaptureService {
                 recipes.add(data.getRecipeId().toString(),record);
             } finally { buffer.release(); }
         }
+        var grid = new JsonObject();
+        com.gamergaming.taczweaponblueprints.resource.ResearchRecipeOutputs.grid(server)
+                .forEach((id, output) -> grid.addProperty(id.toString(), output.id().toString()));
+        facts.add("crafting_grid", grid);
+        var permissions = new JsonObject();
+        com.gamergaming.taczweaponblueprints.resource.research.BlueprintProgressionPolicyManager.INSTANCE.catalogFor(c.policy()).ifPresent(publication ->
+                publication.grid().keySet().forEach(id -> {
+                    var binding = publication.bindings().get(id);
+                    permissions.addProperty(id.toString(), binding == null ? "Unavailable" : binding.unlock().id().toString());
+                }));
+        facts.add("grid_permissions", permissions);
         facts.add("recipes", recipes);
         var associations=BlueprintAmmoAssociationManager.INSTANCE.publication();
         if(associations.revision()!=c.policy().ammoAssociationRevision() || associations.catalogRevision()!=c.catalog().revision())

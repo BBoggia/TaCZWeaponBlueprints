@@ -1,5 +1,53 @@
 # Research Tree Manual QA Matrix
 
+## Live Tech Tree
+
+Use these checks and the [sheet regressions](#sheet-view-regression-checks)
+for the current Research Bench. Retain the gameplay, server and world
+checks below. Older canvas, minimap, button-label and screenshot checks
+describe earlier versions only.
+
+- [ ] With a new player, ask them to find a weapon, explain the reward and
+  cost, inspect a prerequisite, return to their place and find a learned
+  recipe. Give no control hints. Record time, wrong turns, expected rewards
+  and any unintended spend before explaining the controls.
+- [ ] Try Classic, Grouped and a custom profile with mixed rewards. Start
+  cold and reopen. Check for false ready colors, a stuck loading message,
+  lost zoom or a jump after learning. Check that a concealed member leaves
+  no searchable name, icon, count or recipe hint.
+- [ ] Search for P320 in Grouped. Check Service Pistols, then open the
+  same weapon from the Journal. Verify that the Journal cannot spend.
+  Try the smallest supported GUI, a long translation and keyboard-only
+  input. Verify focus, narration, scrolling, Fit and return, and Escape.
+- [ ] Have two players review a path with different balances. Give one a
+  prerequisite and remove a required material. Verify the old offer cannot
+  charge them and the other review stays valid. Restore the material and
+  confirm once. Compare both inventories and learned recipes after rejoining.
+- [ ] Check direct learning, printing and studying a document. Change
+  permissions or reload a profile during a hold. Verify cancellation,
+  recovery and no replay. Repeat on a placed bench and Portable Research.
+
+## First-time player session
+
+Use a disposable world and record the starting inventory and profile.
+Give one task at a time. Keep the checklist and expected answers out of
+sight. Ask the player to explain the result before spending. If they get
+stuck, note where and when before giving a hint.
+
+| Ask the player | Watch for |
+| --- | --- |
+| “Find something you can learn now. What will you get?” | Time to first choice, recipe versus item, and any surprise charge. |
+| “Find the P320. What else would you get with it?” | In Grouped, whether they find Service Pistols and notice M9A4. |
+| “How much would this route cost? What would you keep if you backed out?” | Whether they distinguish reviewing from buying and count all materials. |
+| “You’re short on paper. Can you tell how much more you need?” | Whether they understand the available and required counts. |
+| “Find a recipe you already know and show where it comes from.” | Whether they find the Journal link and understand the read-only view. |
+
+Record the first three actions, time, detours, intervention, prediction,
+actual result and any unintended spending for each task. Use new players
+for first impressions of other profiles. Keep repeat visits separate.
+
+## Test environment
+
 This matrix covers behavior that unit tests and artifact inspection cannot prove
 without a real Minecraft client. Complete it on the exact release candidate and
 record the game version, Forge version, TaCZ version, mod JAR hash, operating
@@ -9,10 +57,6 @@ Run general research checks in the intended active currency. RP-cap and legacy
 Data-redemption checks explicitly require `BANKED_RP` plus `LEGACY_CURRENCY`
 in a disposable configuration. The [economy handoff](research-economy-release-handoff.md)
 adds the default Scrap/Data-analysis and full mode matrix.
-
-Use the [sheet view regression checks](#sheet-view-regression-checks) for the
-current Research Bench. Canvas, minimap, and Classic route-review checks below
-apply to historical builds through 1.3.11.
 
 ## Candidate record
 
@@ -383,7 +427,7 @@ unchecked until that behavior has been confirmed in a real client/server run.
 - [ ] `/gg research export` writes format 22 deterministically, preserves canonical prerequisite-group boundaries plus the legacy prerequisite union, records the automatic strategy, explicit generated relationship shapes and hybrid aggregate counts, planned generated groups, and exact/bounded alternative-route review evidence, includes complete independent crafting-policy coverage, dispositions, Workbench levels, assignment sources, selected rules, reasons, and warnings, includes the complete `grouped_route_quality` distributions/warnings/terminal bounds plus `grouped_route_motif_assessment` signals/recommendations/visual-evidence boundary, includes revision-matched research-workstation, Blueprint Fragment, Progression Gate, external-workstation mapping, review-fallback, and omission diagnostics, and its tree-owned band policy, configured/effective layer width, topology population, branch-prerequisite and publication-completeness summaries, planned and published ranks, topology/economy sections, second-parent quotas, strategy-specific rejection evidence, and per-weapon decision/parent relationships agree with status/inspect for representative authored, automatic, excluded, and unplaced weapons.
 - [ ] For the Phase 10 default-rollout check, confirm the packaged profile reports `grouped_routes_v1`; a temporary format-3 profile with `prerequisite_strategy: legacy_and` restores mandatory generated pairs without changing authored prerequisites or learned blueprints, and restoring the packaged profile returns to grouped routes without revoking progress.
 - [ ] At normal zoom and maximum zoom-out, select targets behind singleton, grouped, and mixed requirements. Confirm route highlighting chooses one viable OR route, grouped junctions remain legible, learning an alternative updates satisfaction without resetting the camera, Fit still frames the full tree, and no new top-heavy or excessive-width regression is visible.
-- [ ] In `DIRECT_LEARN`, select a higher unlearned target. Confirm the action reads `Research N blueprints`, RP is the aggregate distinct-node cost, additional material types are disclosed when the bounded preview is truncated, and success learns the prerequisite-first shortest closure plus target. Missing currency/materials and an injected late learning rejection must leave all inventory, points, blueprint/discovery knowledge, and legacy recipe aliases unchanged. In `CREATE_BLUEPRINT`, the same locked target must retain ordinary unmet-prerequisite behavior.
+- [ ] In `DIRECT_LEARN`, select a higher unlearned target. Confirm the inspector shows the numbered path before **Research full path**, the total uses the active currency, additional material types are disclosed when the bounded preview is truncated, and success learns the prerequisite-first shortest closure plus target. Missing currency/materials and an injected late learning rejection must leave all inventory, points, blueprint/discovery knowledge, and legacy recipe aliases unchanged. In `CREATE_BLUEPRINT`, the same locked target must retain ordinary unmet-prerequisite behavior.
 - [ ] In `DIRECT_LEARN`, change the selected route, Tech Tree publication, relevant configuration, or player knowledge after receiving a preview but before submitting its Research action. Confirm the server rejects the stale fingerprint, consumes no RP or items, and returns a fresh preview. Repeated clicks while one selection is pending and rapid selection changes must not create duplicate purchases or unbounded planning work.
 - [ ] Track an unlearned goal behind at least one any-of requirement. The compact bottom-edge goal chip must show the exact enabled currency/material progress, the highlighted edge must match the server-selected alternative, and pressing the chip must focus and select the goal without resetting its domain camera unnecessarily.
 - [ ] While that goal remains tracked, add, remove, split, and combine matching inventory stacks. The exact route and camera must remain stable, the goal chip must briefly report Checking, and its material totals must refresh after the short debounce without double-counting an item shared by two requirements.
@@ -448,7 +492,7 @@ unchecked until that behavior has been confirmed in a real client/server run.
 - [ ] Under the packaged profile, unmatched ammo and attachments retain their authored 4 RP Preview fallback rules but remain non-researchable and unpublished; enabling their domains makes the fallbacks selectable without fabricating prerequisites.
 - [ ] Large generated add-on weapon families wrap across Tech Tree rows instead of one ultra-wide strip, and repeated reloads produce the same placement.
 - [ ] Changing dormant legacy group metadata during `/reload` does not change the visible Tech Tree or reintroduce a hidden view selector.
-- [ ] Dedicated server rejects a client with any protocol other than `71`.
+- [ ] Dedicated server rejects a client with any protocol other than `78`.
 - [ ] With the Blueprint Journal disabled, identities still disclosed by the Tech Tree receive their Blueprint Fragment and public Progression Gate state. Silhouette, hidden, omitted, and unrelated identities receive no supplemental state.
 - [ ] Select a node with a Bench-tier requirement, a Progression Gate, and archived Blueprint Fragments. Its details and narration list the current/required tier first, the active blocker, then fragment progress; only the selected node receives the small progress/blocker marks.
 - [ ] Open the Blueprint Journal and confirm full-detail entries show their Workbench level, no-level access, or unavailable state. Disclosed fragment targets show progress in details and a compact row suffix only after at least one fragment is archived. Preview, name-only, and silhouette entries reveal no crafting policy, and name-only and silhouette entries reveal neither the target ID nor fragment metadata.
@@ -658,13 +702,13 @@ these with screenshots when checking selection stability and zoom thresholds.
 
 - [ ] At the smallest GUI size, inspect long names, multiple requirement groups,
   and a route with more than six material types. Scroll to the end, use both
-  material-page controls, and verify Research remains visible.
-- [ ] Hold Research while its price changes but stays affordable. Confirm the
+  material-page controls, and verify the action stays visible.
+- [ ] Hold the confirmation button while its price changes but stays affordable. Confirm the
   old hold does not purchase, key repeat does not restart it, and a fresh press
   confirms the new quote. Repeat for printing and direct learning, mouse and
   keyboard input, focus loss, target changes, and resize.
-- [ ] Verify a harmless balance refresh or material-page change does not
-  restart an unchanged hold. Release after completion and check only one
+- [ ] Verify an identical balance refresh or material-page change preserves
+  an unchanged offer. Change the quoted balance and check the review resets. Release after completion and check only one
   purchase was sent.
 - [ ] Print a blueprint, retry a rejected selection, and switch targets while
   research is pending. Confirm no stale checking state or overwritten selection.
@@ -675,3 +719,12 @@ these with screenshots when checking selection stability and zoom thresholds.
   at the proper bench. Inspect backward links for overlaps.
 - [ ] For a visible-or-undiscovered prerequisite, verify the alternative remains
   described and satisfaction is shown only when disclosed by the server.
+
+
+## Research Projects
+
+- [ ] Use a profile containing a three-reward project costing 30 Scrap and two Paper. Learn one member independently. Confirm a 20 Scrap quote and two new rewards at a placed bench and through Portable Research.
+- [ ] Compare a second player with no prior knowledge. Search for each visible member, inspect the owner from the Journal and reconnect. Check the project count separately from blueprint totals.
+- [ ] Hide a member and check search, icons, counts, tooltips and recipe viewers for disclosures. Revoke access while reviewing a quote. Check that no funds or materials move.
+- [ ] Use only the keyboard and narrator at high GUI scale. Test long names, a 64-reward project, zoom, Fit, deselection, scrolling and Back.
+- [ ] Test operator and regular-player access to profile selection. Confirm an invalid profile leaves the current profile active.

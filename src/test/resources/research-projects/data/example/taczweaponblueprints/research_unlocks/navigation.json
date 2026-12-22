@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "provider": "minecraft:crafting",
+  "output": "minecraft:compass",
+  "recipes": [
+    "example:compass",
+    "example:alternative"
+  ]
+}

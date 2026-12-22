@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "profile": "example:classic",
+  "id": "example:fundamentals",
+  "kind": "project",
+  "display": {
+    "name": "Fundamentals",
+    "icon": "minecraft:paper"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "example:basics",
+    "rank": 0
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "example:a"
+    },
+    {
+      "type": "blueprint",
+      "id": "example:b"
+    },
+    {
+      "type": "blueprint",
+      "id": "example:c"
+    }
+  ],
+  "requirements": [],
+  "cost": {
+    "points": 30,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 2
+      }
+    ]
+  }
+}

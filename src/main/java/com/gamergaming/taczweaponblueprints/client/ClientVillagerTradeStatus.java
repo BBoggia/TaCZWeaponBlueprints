@@ -41,7 +41,7 @@ public final class ClientVillagerTradeStatus {
         var status=row(open,index);if(status.isEmpty())return;var r=status.orElseThrow();var text=new ArrayList<Component>();
         if(r.reason()!=VillagerTradeStatus.Reason.AVAILABLE)text.add(Component.translatable("merchant.taczweaponblueprints.unavailable."+r.reason().name().toLowerCase(Locale.ROOT)).withStyle(net.minecraft.ChatFormatting.GOLD));
         else if(open.getOffers().get(index).isOutOfStock())text.add(Component.translatable("merchant.deprecated"));
-        if((r.flags()&1)!=0)text.add(Component.translatable("tooltip.taczweaponblueprints.traded_weapon"));
+        if((r.flags()&1)!=0)text.add(ClientResearchCurrency.text("tooltip.taczweaponblueprints.traded_weapon"));
         if((r.flags()&2)!=0)text.add(Component.translatable("merchant.taczweaponblueprints.protected_research"));
         if((r.flags()&4)!=0){
             text.add(Component.translatable("merchant.taczweaponblueprints.empty_magazine"));

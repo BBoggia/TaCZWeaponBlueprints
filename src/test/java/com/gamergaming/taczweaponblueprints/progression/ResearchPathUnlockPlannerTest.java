@@ -18,9 +18,13 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.gamergaming.taczweaponblueprints.capabilities.BlueprintLearningMutation;
 import com.gamergaming.taczweaponblueprints.capabilities.PlayerRecipeData;
+import com.gamergaming.taczweaponblueprints.capabilities.RecentBlueprintUnlockBatch;
+import com.gamergaming.taczweaponblueprints.capabilities.ResearchPointAwardLedger;
 import com.gamergaming.taczweaponblueprints.progression.eligibility.ResearchAccessFingerprint;
 import com.gamergaming.taczweaponblueprints.progression.eligibility.ResearchAccessSummary;
 import com.gamergaming.taczweaponblueprints.progression.eligibility.ResearchEligibilityBlocker;
@@ -1274,6 +1278,162 @@ class ResearchPathUnlockPlannerTest {
 
         assertEquals(List.of(B), ids(plan));
         assertEquals(4, plan.pointCost());
+    }
+
+    @Test
+    void invalidSuccessBalanceCannotLeaveAnUnreportedPurchase() {
+        var data = new PlayerRecipeData() {
+            @Override
+            public int getResearchPoints() {
+                return hasBlueprint(TARGET.toString()) ? -1 : super.getResearchPoints();
+            }
+        };
+        data.setResearchPoints(50);
+        var before = data.serializeNBT().copy();
+        var policies = policies(data, spec(TARGET, 5, ResearchRequirements.EMPTY));
+        var input = pathInput(false);
+        var result = BlueprintResearchService.researchPath(TARGET, data, policies::get,
+                ResearchPathUnlockPlannerTest::learningTarget, input, false, true, ignored -> false);
+        assertEquals(BlueprintResearchService.Status.TRANSACTION_FAILED, result.status());
+        assertEquals(1, input.payments);
+        assertEquals(before, data.serializeNBT());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void knownTargetCannotBuyJustItsMissingAncestor(boolean physical) {
+        var data = data(50);
+        data.addBlueprint(TARGET.toString());
+        var policies = policies(data, spec(A, 2, ResearchRequirements.EMPTY, false, paper(1)),
+                spec(TARGET, 5, legacy(A)));
+        var input = pathInput(physical);
+        var before = data.serializeNBT().copy();
+        var inventory = input.stacks();
+        var path = plan(data, policies, TARGET);
+        assertEquals(List.of(A), ids(path));
+
+        var prepared = BlueprintResearchService.commitPreparedPath(TARGET, data, path,
+                ResearchPathUnlockPlannerTest::learningTarget, input, true);
+        assertEquals(BlueprintResearchService.Status.INVALID_INPUT, prepared.status());
+        assertEquals(before, data.serializeNBT());
+        assertInventoryUnchanged(inventory, input);
+
+        var direct = BlueprintResearchService.researchPath(TARGET, data, policies::get,
+                ResearchPathUnlockPlannerTest::learningTarget, input, false, true, ignored -> false);
+        assertEquals(prepared.status(), direct.status());
+        assertTrue(direct.transitions().isEmpty());
+        assertEquals(0, direct.spentPoints());
+        assertEquals(0, input.payments);
+        assertEquals(50, data.getResearchPoints());
+        assertFalse(data.hasBlueprint(A.toString()));
+        assertEquals(before, data.serializeNBT());
+        assertInventoryUnchanged(inventory, input);
+    }
+
+    @Test
+    void benchDoesNotOfferAPurchaseForAKnownTargetWithMissingAncestry() {
+        var data = data(50);
+        data.addBlueprint(TARGET.toString());
+        var policies = policies(data, spec(A, 2, ResearchRequirements.EMPTY), spec(TARGET, 5, legacy(A)));
+        var preview = ResearchRouteEvaluationService.evaluate(
+                evaluationRequest(data, policies, TARGET, List.of())).orElseThrow();
+        assertFalse(preview.ready());
+        assertEquals(BlueprintResearchService.Status.ALREADY_LEARNED, preview.planningStatus());
+        assertTrue(preview.path().isEmpty());
+        assertTrue(preview.routeFingerprint().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void newDescendantBuysMissingAncestryOnceThroughKnownSupport(boolean physical) {
+        var data = data(50);
+        data.addBlueprint(B.toString());
+        var policies = policies(data, spec(A, 2, ResearchRequirements.EMPTY, false, paper(1)),
+                spec(B, 9, legacy(A)), spec(TARGET, 3, legacy(B)));
+        var input = pathInput(physical);
+        var path = plan(data, policies, TARGET);
+        assertEquals(List.of(A, TARGET), ids(path));
+
+        var result = BlueprintResearchService.commitPreparedPath(TARGET, data, path,
+                ResearchPathUnlockPlannerTest::learningTarget, input, true);
+        assertTrue(result.successful());
+        assertEquals(5, result.spentPoints());
+        assertEquals(45, result.balanceAfterCost());
+        assertEquals(physical ? 50 : 45, data.getResearchPoints());
+        assertEquals(physical ? 45 : 50, input.stacks.get(0).getCount());
+        assertEquals(1, input.stacks.get(1).getCount());
+        assertEquals(List.of(A, TARGET), result.transitions().stream()
+                .map(BlueprintResearchService.LearningTransition::blueprintId).toList());
+        assertTrue(data.hasBlueprint(B.toString()));
+        assertTrue(data.hasBlueprint(TARGET.toString()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void learningTargetAfterPreviewInvalidatesPurchaseBeforePayment(boolean physical) {
+        var data = data(50);
+        var policies = policies(data, spec(A, 2, ResearchRequirements.EMPTY, false, paper(1)),
+                spec(TARGET, 5, legacy(A)));
+        var path = plan(data, policies, TARGET);
+        var input = pathInput(physical);
+        data.addBlueprint(TARGET.toString());
+        var before = data.serializeNBT().copy();
+        var inventory = input.stacks();
+        var result = BlueprintResearchService.commitPreparedPath(TARGET, data, path,
+                ResearchPathUnlockPlannerTest::learningTarget, input, true);
+        assertEquals(BlueprintResearchService.Status.STALE_POLICY, result.status());
+        assertEquals(0, input.payments);
+        assertEquals(before, data.serializeNBT());
+        assertInventoryUnchanged(inventory, input);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void failureWhileReportingTheFinalBalanceRestoresTheEntirePurchase(boolean physical) {
+        var data = data(50);
+        data.addRecipe("test:pending");
+        data.addBlueprint(B.toString());
+        assertTrue(data.recordRecentUnlockBatch(RecentBlueprintUnlockBatch.Source.TREE_RESEARCH,
+                B.toString(), List.of(B.toString())));
+        var claim = ResearchPointAwardLedger.ClaimKey.targeted(id("test:discovery"), B);
+        assertTrue(data.applyResearchPointTransaction(0, 1000, ResearchPointAwardLedger.Mutation.claim(claim)));
+        assertTrue(data.replaceSupplementalProgression(Map.of(A.toString(), 3), Map.of("test:key", 4)));
+        var policies = policies(data, spec(A, 2, ResearchRequirements.EMPTY, false, paper(1)),
+                spec(TARGET, 5, legacy(A)));
+        var input = pathInput(physical);
+        var before = data.serializeNBT().copy();
+        var inventory = input.stacks();
+        input.failAfterLearning = data;
+        var route = plan(data, policies, TARGET);
+        var withFragments = new ResearchPathUnlockPlanner.Plan(route.solution(), route.quote(),
+                List.of(new ResearchPathUnlockPlanner.FragmentSetUse(A, 3, 3, 1)));
+
+        var result = BlueprintResearchService.commitPreparedPath(TARGET, data, withFragments,
+                ResearchPathUnlockPlannerTest::learningTarget, input, true);
+        assertEquals(BlueprintResearchService.Status.TRANSACTION_FAILED, result.status());
+        assertEquals(1, input.payments);
+        assertTrue(input.failedAtFinalBalance);
+        assertTrue(result.transitions().isEmpty());
+        assertEquals(before, data.serializeNBT());
+        assertInventoryUnchanged(inventory, input);
+    }
+
+    private static TestInput pathInput(boolean physical) {
+        var input = new TestInput(List.of(new ItemStack(Items.IRON_INGOT, 50), new ItemStack(Items.PAPER, 2)));
+        while (input.stacks.size() < ResearchCurrencyState.INVENTORY_SLOTS) {
+            input.stacks.add(ItemStack.EMPTY);
+        }
+        if (physical) {
+            input.currency = ResearchCurrencyPolicy.physical(id("minecraft:iron_ingot"), 1);
+        }
+        return input;
+    }
+
+    private static void assertInventoryUnchanged(List<ItemStack> before, TestInput input) {
+        assertEquals(before.size(), input.stacks.size());
+        for (int i = 0; i < before.size(); i++) {
+            assertTrue(ItemStack.matches(before.get(i), input.stacks.get(i)), "inventory slot " + i);
+        }
     }
 
     @Test
@@ -2629,12 +2789,21 @@ class ResearchPathUnlockPlannerTest {
         @Override public ResearchCurrencyPolicy currencyPolicy() { return currency; }
         private final List<ItemStack> stacks = new ArrayList<>();
 
+        private int payments;
+        private PlayerRecipeData failAfterLearning;
+        private boolean failedAtFinalBalance;
+
         private TestInput(List<ItemStack> stacks) {
             stacks.forEach(stack -> this.stacks.add(stack.copy()));
         }
 
         @Override
         public List<ItemStack> stacks() {
+            if (failAfterLearning != null && failAfterLearning.hasBlueprint(TARGET.toString())) {
+                assertTrue(failAfterLearning.getArchivedBlueprintFragments().isEmpty());
+                failedAtFinalBalance = true;
+                throw new IllegalStateException("balance unavailable after learning");
+            }
             return stacks.stream().map(ItemStack::copy).toList();
         }
 
@@ -2645,6 +2814,7 @@ class ResearchPathUnlockPlannerTest {
 
         @Override
         public void consume(ResearchIngredientPlanner.Plan plan) {
+            payments++;
             for (int slot = 0; slot < stacks.size(); slot++) {
                 stacks.get(slot).shrink(plan.decrement(slot));
             }

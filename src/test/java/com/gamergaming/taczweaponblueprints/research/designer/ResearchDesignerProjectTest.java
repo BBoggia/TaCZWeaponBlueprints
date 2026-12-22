@@ -16,6 +16,60 @@ import org.junit.jupiter.params.provider.*;
 
 class ResearchDesignerProjectTest {
     @TempDir Path game;
+
+    @Test void cleanSavesStayQuietAndDiscardOnlyResetsTheDraft() throws Exception {
+        var store = new ResearchDesignerProjectStore(game);
+        var project = fixture("single");
+        var id = project.projectId();
+        var session = new ResearchDesignerSession(project);
+        store.save(session);
+        assertFalse(store.load(id).hasDraft());
+        session.pending("Title", new InputKey(id.toString(), "/title"), "");
+        assertTrue(store.autosave(session, 0));
+        assertTrue(store.load(id).hasDraft());
+        store.discard(session.checkpoint());
+        assertFalse(store.load(id).hasDraft());
+        assertEquals(project.digest(), store.load(id).session(false).project().digest());
+        session = store.load(id).session(false);
+        session.execute("Change", title("Changed"));
+        assertTrue(store.autosave(session, 0));
+        assertTrue(store.load(id).hasDraft());
+        var restored = store.load(id).session(true);
+        assertEquals("Changed", restored.project().title());
+        store.save(restored);
+        assertFalse(store.load(id).hasDraft());
+    }
+
+    @Test void trashPreservesCopiesAndRejectsStaleSelections() throws Exception {
+        var store = new ResearchDesignerProjectStore(game);
+        var session = new ResearchDesignerSession(fixture("single"));
+        store.save(session);
+        var before = session.checkpoint();
+        var id = session.project().projectId();
+        session.execute("Rename", title("Renamed"));
+        store.save(session);
+        assertThrows(java.io.IOException.class, () -> store.unchanged(id,before.savedDigest(),before.recoveryDigest()));
+        assertThrows(java.io.IOException.class, () -> store.trash(before));
+        var copy = store.saveAs(session);
+        store.trash(session.checkpoint());
+        assertFalse(Files.exists(dir(id)));
+        assertEquals("Renamed", store.load(copy.project().projectId()).session(false).project().title());
+        try(var files = Files.list(game.resolve("taczweaponblueprints/designer/trash"))) {
+            assertTrue(Files.exists(files.findFirst().orElseThrow().resolve("project.json")));
+        }
+    }
+
+    @Test void discardNewDraftLeavesNoProject() throws Exception {
+        var store = new ResearchDesignerProjectStore(game);
+        var session = new ResearchDesignerSession(fixture("single"));
+        store.discard(session.checkpoint());
+        assertFalse(Files.exists(dir(session.project().projectId())));
+        session.execute("Rename", title("Unfinished"));
+        assertTrue(store.autosave(session,0));
+        assertTrue(store.load(session.project().projectId()).hasDraft());
+        store.discard(session.checkpoint());
+        assertFalse(Files.exists(dir(session.project().projectId())));
+    }
     static ResearchDesignerProject fixture(String id) {
         return ResearchDesignerProject.fromJson(ResearchDesignerContractTest.project(ResearchDesignerContractTest.named(id)));
     }

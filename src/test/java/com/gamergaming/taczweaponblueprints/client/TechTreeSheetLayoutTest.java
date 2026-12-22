@@ -240,6 +240,26 @@ class TechTreeSheetLayoutTest {
         assertTrue(layout.neighbor(id("test:pistol_a"), 0, -1).isEmpty());
     }
 
+    @Test
+    void authoredBranchesKeepDeclaredOrderNestedSiblingsAndAnyUnassignedWeapons() {
+        fixture();
+        var parent = new com.gamergaming.taczweaponblueprints.research.tree.ResearchTechTreeBranch(
+                id("test:z"), Optional.empty(), "Basics", Optional.empty(), 0, Optional.empty(),List.of(id("test:rifle_0")));
+        var child = new com.gamergaming.taczweaponblueprints.research.tree.ResearchTechTreeBranch(
+                id("test:k"), Optional.of(parent.id()), "Precision", Optional.empty(), 7, Optional.empty(),
+                List.of(id("test:rifle_1"),id("test:rifle_2")));
+        var other = new com.gamergaming.taczweaponblueprints.research.tree.ResearchTechTreeBranch(
+                id("test:a"), Optional.empty(), "Other", Optional.empty(), 1, Optional.empty(),List.of(id("test:pistol_a")));
+        var domain = new DomainView(Domain.WEAPONS, "Weapons", Optional.empty(), Optional.empty(),
+                fixtureDomain.lanes(),List.of(other,child,parent));
+        var layout = TechTreeSheetLayout.build(domain,BANDS,new ResearchTreeGraph(nodes,edges));
+        assertEquals(List.of("Basics","Precision","Other","Handguns","Rifles"),
+                layout.lanes().stream().map(TechTreeSheetLayout.Lane::title).toList());
+        assertEquals(nodes.size(),layout.tiles().size());
+        assertEquals(1,layout.tile(id("test:rifle_1")).orElseThrow().lane());
+        assertEquals(4,layout.tile(id("test:rifle_4")).orElseThrow().lane());
+    }
+
     private TechTreeSheetLayout fixture() {
         nodes.clear();
         edges.clear();

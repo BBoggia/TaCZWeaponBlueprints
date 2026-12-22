@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/modern_rifles",
+  "kind": "project",
+  "display": {
+    "name": "Modern Rifles",
+    "icon": "minecraft:copper_ingot",
+    "description": "Compare two generations of the AK platform and learn both designs."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:rifles",
+    "rank": 2
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:ak74m"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:ak12"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/service_rifles"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 16,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 8
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 4
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

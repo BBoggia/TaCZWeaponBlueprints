@@ -49,6 +49,15 @@ class CraftingFeedbackTest {
         assertEquals(CraftingFeedback.FILTERS, feedback(Status.ALLOWED, true, true));
     }
 
+    @Test void onlyCommonSelfExplanatoryMessagesOmitAdvice() {
+        var brief = Set.of(CraftingFeedback.CHECKING_ACCESS, CraftingFeedback.CHECK_TIMED_OUT,
+                CraftingFeedback.NOT_LEARNED, CraftingFeedback.WORKBENCH_TIER_REQUIRED,
+                CraftingFeedback.PROGRESSION_GATE_REQUIRED, CraftingFeedback.FILTERS);
+        for (var reason : CraftingFeedback.values()) {
+            assertEquals(!brief.contains(reason), reason.showAdvice(), reason.name());
+        }
+    }
+
     @Test void everyReasonHasSelfContainedAdvice() throws Exception {
         var language = JsonParser.parseString(Files.readString(Path.of(
                 "src/main/resources/assets/taczweaponblueprints/lang/en_us.json"))).getAsJsonObject();

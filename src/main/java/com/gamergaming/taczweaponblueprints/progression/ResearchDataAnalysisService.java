@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.progression;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import java.util.*;
 import java.util.function.*;
 import com.gamergaming.taczweaponblueprints.capabilities.*;
@@ -63,7 +65,7 @@ public final class ResearchDataAnalysisService {
         Supplier<ResearchDataPoolResolver.Pool> pool = () -> ResearchDataPoolResolver.evaluate(context, owner.orElseThrow(),
                 config.activeProfileId(), tier.orElse(AnalyzerTier.TIER_1), settings.defaults(),
                 ResearchDataPoolResolver.PlayerView.from(data.orElseThrow()),
-                id -> config.blueprintsEnabled() && !ModConfigs.BLUEPRINT.isItemBlacklisted(id.toString())
+                id -> config.blueprintsEnabled() && !ProjectAccess.blocked(id.toString())
                         && !BlueprintProgressionAccess.isProgressionExempt(id));
         BooleanSupplier current = () -> player.isAlive() && station.stationValid() && tier.isPresent()
                 && tier.equals(station.analyzerTier()) && context() == context
@@ -86,7 +88,7 @@ public final class ResearchDataAnalysisService {
         for (var entry:policy.pool().tierWeights().entrySet()) if(entry.getValue()>0) configured |= 1 << (entry.getKey().level()-1);
         for (var tier:AnalyzerTier.values()) {
             var pool=ResearchDataPoolResolver.evaluate(source,prepared.pool().definition(),config.activeProfileId(),tier,settings.defaults(),
-                    ResearchDataPoolResolver.PlayerView.from(data),id->config.blueprintsEnabled()&&!ModConfigs.BLUEPRINT.isItemBlacklisted(id.toString())&&!BlueprintProgressionAccess.isProgressionExempt(id));
+                    ResearchDataPoolResolver.PlayerView.from(data),id->config.blueprintsEnabled()&&!ProjectAccess.blocked(id.toString())&&!BlueprintProgressionAccess.isProgressionExempt(id));
             if(settings.behavior()==ResearchDataPolicy.Behavior.DISABLED) pool=new ResearchDataPoolResolver.Pool(ResearchDataPoolResolver.Status.DISABLED,pool.definition(),policy,List.of(),Map.of(),0,0,0);
             int mask=0; boolean full=false,fragments=false;
             for(var group:pool.tiers()) {mask |= 1 << (group.tier().level()-1);for(var candidate:group.candidates()) { full |= candidate.outcomes().blueprintWeight()>0; fragments |= candidate.outcomes().fragmentWeight()>0; }}

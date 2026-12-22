@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "profile": "example:classic",
+  "id": "example:advanced",
+  "kind": "individual",
+  "display": {
+    "name": "Advanced",
+    "icon": "minecraft:paper"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "example:basics",
+    "rank": 1
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "example:d"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "example:fundamentals"
+      }
+    ],
+    [
+      {
+        "type": "gate",
+        "id": "example:workshop"
+      }
+    ]
+  ]
+}

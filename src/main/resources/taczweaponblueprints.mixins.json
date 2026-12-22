@@ -5,6 +5,9 @@
   "package": "com.gamergaming.taczweaponblueprints.mixin",
   "refmap": "/META-INF/taczweaponblueprints.refmap.json",
   "mixins": [
+    "GridClickMixin",
+    "InventoryMenuGridMixin",
+    "CraftingMenuGridMixin",
     "VillagerStockMixin",
     "AbstractVillagerStockMixin",
     "MerchantOffersStockMixin",

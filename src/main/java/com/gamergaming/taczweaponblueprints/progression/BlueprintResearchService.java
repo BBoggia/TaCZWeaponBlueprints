@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.progression;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import com.gamergaming.taczweaponblueprints.progression.currency.ResearchCurrencyPolicy;
 import com.gamergaming.taczweaponblueprints.progression.currency.ResearchCurrencyPayments;
 
@@ -63,6 +65,8 @@ public final class BlueprintResearchService {
 
     /** Researches with a live, server-derived Research Bench context. */
     public static Result researchFromInventory(ServerPlayer player, ResourceLocation blueprintId, ResearchWorkbenchContext workbenchContext) {
+        if (blueprintId != null && (!ProjectAccess.classicBench() || !ProjectAccess.classic(blueprintId)))
+            return Result.failure(Status.BLOCKED, Optional.of(blueprintId), activeBalance(player));
         return activeFailure(player, researchFromInventoryInternal(player, blueprintId, workbenchContext));
     }
 
@@ -105,6 +109,8 @@ public final class BlueprintResearchService {
     }
 
     public static Result researchPreparedPathFromInventory(ServerPlayer player, ResourceLocation blueprintId, ResearchPathUnlockPlanner.Plan preparedPath, ResearchWorkbenchContext workbenchContext) {
+        if (blueprintId != null && (!ProjectAccess.classicBench() || !ProjectAccess.classic(blueprintId)))
+            return Result.failure(Status.BLOCKED, Optional.of(blueprintId), activeBalance(player));
         return activeFailure(player, researchPreparedPathFromInventoryInternal(player, blueprintId, preparedPath, workbenchContext));
     }
 
@@ -114,11 +120,7 @@ public final class BlueprintResearchService {
             ResearchPathUnlockPlanner.Plan preparedPath,
             ResearchWorkbenchContext workbenchContext) {
         if (player == null || !player.isAlive() || !validId(blueprintId)
-                || preparedPath == null
-                || preparedPath.nodes().isEmpty()
-                || !blueprintId.equals(
-                        preparedPath.nodes().get(preparedPath.nodes().size() - 1).blueprintId())
-                || !preparedPath.solution().supportIds().contains(blueprintId)) {
+                || !purchasesTarget(preparedPath, blueprintId)) {
             return Result.failure(
                     Status.INVALID_INPUT,
                     Optional.ofNullable(blueprintId),
@@ -230,12 +232,8 @@ public final class BlueprintResearchService {
             boolean blueprintsEnabled) {
         Optional<ResourceLocation> id = Optional.ofNullable(blueprintId)
                 .filter(BlueprintResearchService::validId);
-        if (id.isEmpty() || playerData == null || preparedPath == null
-                || targetResolver == null || input == null
-                || preparedPath.nodes().isEmpty()
-                || !blueprintId.equals(
-                        preparedPath.nodes().get(preparedPath.nodes().size() - 1).blueprintId())
-                || !preparedPath.solution().supportIds().contains(blueprintId)) {
+        if (id.isEmpty() || playerData == null || targetResolver == null || input == null
+                || !purchasesTarget(preparedPath, blueprintId)) {
             return Result.failure(
                     Status.INVALID_INPUT,
                     id,
@@ -520,6 +518,14 @@ public final class BlueprintResearchService {
                 blueprintsEnabled);
     }
 
+    // A route may include a learned target as support while only buying its missing ancestors.
+    // A direct purchase must end with a new unlock for the selected target.
+    private static boolean purchasesTarget(ResearchPathUnlockPlanner.Plan path, ResourceLocation target) {
+        return path != null && !path.nodes().isEmpty()
+                && target.equals(path.nodes().get(path.nodes().size() - 1).blueprintId())
+                && path.solution().supportIds().contains(target);
+    }
+
     private static Result commitPath(
             ResourceLocation blueprintId,
             IPlayerRecipeData playerData,
@@ -538,7 +544,7 @@ public final class BlueprintResearchService {
                     TreeResearchResultMode.DIRECT_LEARN);
         }
 
-        if (inputSnapshot == null
+        if (!purchasesTarget(path, blueprintId) || inputSnapshot == null
                 || inputSnapshot.stream().anyMatch(java.util.Objects::isNull)) {
             return Result.failure(
                     Status.INVALID_INPUT,
@@ -630,7 +636,7 @@ public final class BlueprintResearchService {
                         currentPoints,
                         TreeResearchResultMode.DIRECT_LEARN);
             }
-            if (!preflight.ready()) {
+            if (!preflight.ready() || !preflight.learnedChanged()) {
                 return Result.failure(
                         preflight.status() == BlueprintLearningMutation.Status.INVALID_IDENTITY
                                 ? Status.INVALID_INPUT
@@ -757,22 +763,34 @@ public final class BlueprintResearchService {
                     committed.discoveredChanged(),
                     committed.legacyRecipeChanged()));
         }
+        Result result;
+        try {
+            result = new Result(
+                    Status.SUCCESS,
+                    id,
+                    quote.pointCost(),
+                    ResearchCurrencyPayments.balance(currency, input.stacks(), playerData),
+                    quote.costBypassed(),
+                    TreeResearchResultMode.DIRECT_LEARN,
+                    transitions.stream().anyMatch(LearningTransition::learnedChanged),
+                    transitions.stream().anyMatch(LearningTransition::discoveredChanged),
+                    transitions.stream().anyMatch(LearningTransition::legacyRecipeChanged),
+                    transitions);
+        } catch (RuntimeException exception) {
+            boolean restored = rollbackPath(playerData, input, inputSnapshot, knowledgeSnapshot);
+            TaCZWeaponBlueprints.LOGGER.error("Failed to finalize research path for {}", blueprintId, exception);
+            return Result.failure(
+                    restored ? Status.TRANSACTION_FAILED : Status.ROLLBACK_FAILED,
+                    id,
+                    restored ? knowledgeSnapshot.researchPoints() : playerData.getResearchPoints(),
+                    TreeResearchResultMode.DIRECT_LEARN);
+        }
         RecentBlueprintUnlockHistory.record(
                 playerData,
                 BlueprintUnlockOrigin.TREE_RESEARCH,
                 blueprintId,
                 transitions.stream().map(LearningTransition::blueprintId).toList());
-        return new Result(
-                Status.SUCCESS,
-                id,
-                quote.pointCost(),
-                ResearchCurrencyPayments.balance(currency, input.stacks(), playerData),
-                quote.costBypassed(),
-                TreeResearchResultMode.DIRECT_LEARN,
-                transitions.stream().anyMatch(LearningTransition::learnedChanged),
-                transitions.stream().anyMatch(LearningTransition::discoveredChanged),
-                transitions.stream().anyMatch(LearningTransition::legacyRecipeChanged),
-                transitions);
+        return result;
     }
 
     private static void syncPostCommitBestEffort(
@@ -870,7 +888,7 @@ public final class BlueprintResearchService {
         }
         Map<ResourceLocation, Boolean> cached = new LinkedHashMap<>();
         return blueprintId -> playerData.hasBlueprint(blueprintId.toString())
-                || cached.computeIfAbsent(
+                || ProjectAccess.classic(blueprintId) && cached.computeIfAbsent(
                         blueprintId,
                         id -> ResearchRouteEligibilityService.evaluate(
                                 player, List.of(id), workbenchContext).eligible());

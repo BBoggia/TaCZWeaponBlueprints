@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "workshop:navigation",
+  "kind": "project",
+  "display": {
+    "name": "Navigation",
+    "icon": "minecraft:book"
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "workshop:training",
+    "rank": 0
+  },
+  "grants": [
+    {
+      "type": "permission",
+      "id": "workshop:compass"
+    },
+    {
+      "type": "permission",
+      "id": "workshop:clocks"
+    }
+  ],
+  "cost": {
+    "points": 8,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 4
+      }
+    ]
+  }
+}

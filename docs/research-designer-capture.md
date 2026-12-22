@@ -1,7 +1,7 @@
 # Research Designer capture and custom-tree conversion
 
 This document describes the common capture API and local context library.
-Use **Customize server tree** or **Empty tree with server weapons** in the [Research Designer workspace](research-designer-workspace.md)
+Use **Edit Current Tree** or **Create New Tree** in the [Research Designer workspace](research-designer-workspace.md)
 to create a local project. Export validation and server activation are separate features.
 
 ## Operator access and transfer

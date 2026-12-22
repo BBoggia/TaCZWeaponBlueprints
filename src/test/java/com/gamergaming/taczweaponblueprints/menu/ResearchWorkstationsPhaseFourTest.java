@@ -46,6 +46,6 @@ class ResearchWorkstationsPhaseFourTest {
 
     @Test
     void presentationOnlyCutoverDoesNotChangeTheWireContract() {
-        assertEquals("71", NetworkHandler.PROTOCOL_VERSION);
+        assertEquals("78", NetworkHandler.PROTOCOL_VERSION);
     }
 }

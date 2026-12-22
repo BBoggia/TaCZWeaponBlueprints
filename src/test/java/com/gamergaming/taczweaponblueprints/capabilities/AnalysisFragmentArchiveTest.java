@@ -18,7 +18,7 @@ class AnalysisFragmentArchiveTest {
         var data = new PlayerRecipeData();
         assertEquals(PlayerProgressValueMutation.Status.APPLIED, set(data, TARGET, AnalysisFragmentCounts.EMPTY, new AnalysisFragmentCounts(1,2,3,4)));
         data.applyArchivedFragmentMutation(PlayerProgressValueMutation.Request.commit(TARGET, 0, 8));
-        var saved = data.serializeNBT(); assertEquals(5, saved.getInt("DataVersion"));
+        var saved = data.serializeNBT(); assertEquals(PlayerProgressionLimits.DATA_VERSION, saved.getInt("DataVersion"));
         var copy = new PlayerRecipeData(); copy.deserializeNBT(saved);
         assertEquals(saved, copy.serializeNBT());
         saved.putInt("DataVersion",4); copy.deserializeNBT(saved);

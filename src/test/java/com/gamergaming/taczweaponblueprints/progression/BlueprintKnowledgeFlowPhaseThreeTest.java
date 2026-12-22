@@ -51,8 +51,8 @@ class BlueprintKnowledgeFlowPhaseThreeTest {
         assertEquals(
                 ResearchBenchMenu.ActionResultCode.values().length - 1,
                 ResearchBenchMenu.ActionResultCode.REQUEST_THROTTLED.ordinal());
-        assertEquals("71", NetworkHandler.PROTOCOL_VERSION);
-        assertEquals(5, PlayerProgressionLimits.DATA_VERSION);
+        assertEquals("78", NetworkHandler.PROTOCOL_VERSION);
+        assertEquals(6, PlayerProgressionLimits.DATA_VERSION);
     }
 
 }

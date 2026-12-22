@@ -1,5 +1,7 @@
 package com.gamergaming.taczweaponblueprints.progression;
 
+import com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess;
+
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -166,6 +168,9 @@ public final class BlueprintLearningService {
                     request.origin(),
                     id));
         }
+        if (!ProjectAccess.allows(request, playerData)) {
+            return Preparation.rejected(Result.failure(Status.BLOCKED, request.origin(), id));
+        }
         if (targetResolver == null || policyResolver == null) {
             return Preparation.rejected(Result.failure(
                     Status.POLICY_UNAVAILABLE, request.origin(), id));
@@ -276,6 +281,9 @@ public final class BlueprintLearningService {
                     Optional.of(prepared.request.blueprintId()));
         }
         Request request = prepared.request;
+        if (!ProjectAccess.allows(request, playerData)) {
+            return Result.failure(Status.BLOCKED, request.origin(), Optional.of(request.blueprintId()));
+        }
         LearningTarget target = prepared.target;
         Optional<ResourceLocation> id = Optional.of(request.blueprintId());
 

@@ -1,7 +1,9 @@
 {
   "format": 1,
-  "status": "capture_conversion_and_local_context_implemented_ui_pending",
-  "project_format": 1,
+  "status": "research_project_authoring",
+  "project_format": 2,
+  "readable_project_formats": [1, 2],
+  "draft_required_v2": ["profile", "tree", "nodes", "projects"],
   "capture_format": 1,
   "diagnostic_format": 1,
   "project_required": [
@@ -147,6 +149,15 @@
     "datapack"
   ],
   "diagnostic_codes": [
+    "workbench_coverage",
+    "project_price_missing",
+    "project_reward_disabled",
+    "external_reward",
+    "missing_member",
+    "project_profile_access",
+    "unavailable_project",
+    "unverified_icon",
+    "wrong_profile",
     "branch_cycle",
     "branch_ownership",
     "catalog_context_mismatch",

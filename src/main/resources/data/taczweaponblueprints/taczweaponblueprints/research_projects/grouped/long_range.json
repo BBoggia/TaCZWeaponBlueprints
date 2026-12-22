@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/long_range",
+  "kind": "project",
+  "display": {
+    "name": "Long Range",
+    "icon": "minecraft:amethyst_shard",
+    "description": "Learn the AWP and M95 for long-range shooting."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:precision",
+    "rank": 3
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:ai_awp"
+    },
+    {
+      "type": "blueprint",
+      "id": "tacz:m95"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/bolt_actions"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 20,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 10
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 8
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}

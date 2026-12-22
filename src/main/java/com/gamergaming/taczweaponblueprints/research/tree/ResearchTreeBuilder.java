@@ -164,8 +164,10 @@ public final class ResearchTreeBuilder {
 
         Map<ResourceLocation, BlueprintResearchPolicy> structuralPolicies =
                 new LinkedHashMap<>();
+        var claimed = com.gamergaming.taczweaponblueprints.progression.project.ProjectAccess.claimed(
+                researchSnapshot, config.activeProfileId(), catalog, blocked, exempt);
         for (Map.Entry<ResourceLocation, BlueprintData> entry : sortedCatalog) {
-            if (exempt.test(entry.getKey())) {
+            if (claimed.contains(entry.getKey()) || exempt.test(entry.getKey())) {
                 continue;
             }
             BlueprintResearchPolicy policy = config.apply(BlueprintResearchPolicyResolver.resolve(

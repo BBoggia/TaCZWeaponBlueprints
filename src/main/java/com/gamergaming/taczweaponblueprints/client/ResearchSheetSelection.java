@@ -10,6 +10,24 @@ final class ResearchSheetSelection {
     private int selectionRequest, researchRequest;
     private long researchRevision;
     private boolean confirmed, failed;
+    private int selectionTicks, purchaseTicks;
+
+    long revision() { return revision; }
+    boolean checking() { return selectionRequest != 0; }
+
+    /** A timeout never sends another action. The next click must start with inspection. */
+    boolean expire(boolean previewPresent) {
+        if (researching() && --purchaseTicks <= 0) {
+            researchRequest = 0;
+            if (revision != researchRevision) return false;
+        } else if ((!checking() && (!confirmed || previewPresent || researching())) || --selectionTicks > 0) {
+            return false;
+        }
+        confirmed = false;
+        failed = true;
+        selectionRequest = 0;
+        return true;
+    }
 
     Optional<ResourceLocation> selected() { return selected; }
     boolean confirmed() { return confirmed; }
@@ -20,6 +38,7 @@ final class ResearchSheetSelection {
         if (revision == 0 && selected.isEmpty()) {
             selected = serverSelection;
             confirmed = selected.isPresent();
+            selectionTicks = 100;
         }
     }
 
@@ -34,6 +53,7 @@ final class ResearchSheetSelection {
     void sentSelection(int request) {
         if (request < 1 || selected.isEmpty()) throw new IllegalArgumentException("missing selection request");
         selectionRequest = request;
+        selectionTicks = 100;
         confirmed = false;
         failed = false;
     }
@@ -55,6 +75,7 @@ final class ResearchSheetSelection {
             throw new IllegalStateException("research requires a confirmed selection");
         }
         researchRequest = request;
+        purchaseTicks = 200;
         researchRevision = revision;
     }
 
@@ -64,6 +85,10 @@ final class ResearchSheetSelection {
         researchRequest = 0;
         boolean current = revision == researchRevision && selected.equals(target);
         if (current && successful) clear();
+        if (current && !successful) {
+            confirmed = false;
+            failed = true;
+        }
         return Optional.of(current);
     }
 

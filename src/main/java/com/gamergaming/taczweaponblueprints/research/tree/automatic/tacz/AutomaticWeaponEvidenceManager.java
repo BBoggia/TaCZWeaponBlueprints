@@ -200,6 +200,15 @@ public final class AutomaticWeaponEvidenceManager {
         return publication.revision();
     }
 
+    public void restoreAfterAbortedReload(AutomaticWeaponEvidenceSnapshot saved, long catalogRevision) {
+        var restored = new AutomaticWeaponEvidenceSnapshot(catalogRevision, saved.referenceVersion(),
+                saved.sourceVersion(), saved.candidateCount(), saved.referenceWeaponCount(), saved.referenceMatches(),
+                saved.referenceBlueprintIds(), saved.evidenceByBlueprint(), saved.scoresByBlueprint(),
+                saved.capabilityScoresByBlueprint(), saved.rejectedBlueprints(), saved.placementPlan(),
+                saved.capabilityPlacementPlan());
+        publication = new Publication(restored, PublicationRevision.next(publication.revision()), PublicationState.READY);
+    }
+
     public void clear() {
         publication = Publication.EMPTY;
     }

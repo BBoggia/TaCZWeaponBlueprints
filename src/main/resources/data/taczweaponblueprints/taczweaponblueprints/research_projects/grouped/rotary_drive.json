@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:grouped",
+  "id": "taczweaponblueprints:grouped/rotary_drive",
+  "kind": "individual",
+  "display": {
+    "name": "Rotary Drive",
+    "icon": "minecraft:repeater",
+    "description": "Apply the principles of sustained fire to the Minigun."
+  },
+  "placement": {
+    "category": "weapons",
+    "branch": "taczweaponblueprints:support",
+    "rank": 2
+  },
+  "grants": [
+    {
+      "type": "blueprint",
+      "id": "tacz:minigun"
+    }
+  ],
+  "requirements": [
+    [
+      {
+        "type": "node",
+        "id": "taczweaponblueprints:grouped/squad_support"
+      }
+    ]
+  ],
+  "cost": {
+    "points": 10,
+    "ingredients": [
+      {
+        "items": [
+          "minecraft:paper"
+        ],
+        "count": 5
+      },
+      {
+        "items": [
+          "minecraft:iron_ingot"
+        ],
+        "count": 4
+      }
+    ]
+  },
+  "options": {
+    "proportional_materials": true
+  }
+}
