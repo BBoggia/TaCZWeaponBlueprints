@@ -20,8 +20,10 @@ See [TaCZ compatibility](tacz-compatibility.md) for tested combinations.
 Back up your world and configuration before updating. Install matching builds
 on the server and every client. This build uses protocol `78`.
 The server reads the active TaCZ recipe catalog. The default Tech Tree uses
-automatic weapon placement. Ammo and attachment research start off in the
-bundled profile. Enabling either category preserves existing progress.
+automatic weapon placement. Classic and Grouped now enable ammo and attachment
+research when the server follows the profile. Explicit server overrides and
+custom profiles still apply. Classic changes research materials for future
+purchases. Learned blueprints stay saved.
 
 ## Troubleshooting after an update
 
@@ -633,12 +635,9 @@ enter it. Unavailable content remains in the separate Unavailable view.
 
 The built-in profile assigns exact research policies to the complete
 recipe-backed TaCZ 1.1.8 catalog: 53 weapons, 95 attachments, and 24 ammunition
-types. The built-in profile uses format 4 and activates only the 53-weapon tree by default;
-attachment and ammunition rules, placements, and RK-6/9mm entry candidates
-remain authored but dormant. The legacy Branches and All Weapons projections
-remain weapon-only and are retained only as hidden compatibility data; the
-Research Bench exposes Tech Tree alone. Servers can opt either dormant domain
-back in with a format-2 profile whose matching `domain_policies` entry is enabled.
+types. The built-in format-5 profile enables all three categories. RK-6
+and 9mm are the preferred attachment and ammo entries. Server settings can
+disable either category independently.
 Adding these prerequisite edges does not change persisted learned IDs, so
 servers do not need a progression migration and already learned content remains
 learned. Disabled domains do not resolve or rebase entry candidates. Once a
@@ -832,7 +831,7 @@ The Phase 8 grouped-route rollout gate writes
 `build/reports/grouped-route-rollout.json`. It consumes the Phase 7 acceptance
 report, verifies the packaged format-4 `grouped_routes_v1`/`capability_v3`
 profile and
-default-disabled Attachment/Ammunition domains, and requires the exact rollout
+enabled Attachment and Ammunition domains, and requires the exact rollout
 evidence spanning planner, authority, publication, network, client, export, and
 economy behavior. The report must identify `merge_interval` as
 `ignored_grouped_routes_v1` for the grouped strategy and the generated-parent

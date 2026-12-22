@@ -132,7 +132,7 @@ class ResearchWorkstationsPhaseEightTest {
         assertTrue(validation.contains("research-workstation ownership"));
         assertTrue(validation.contains("presentation contract"));
         assertTrue(operations.contains("research-workstation split"));
-        assertTrue(operations.contains("built-in profile uses format 4"));
+        assertTrue(operations.contains("built-in format-5 profile enables all three categories"));
         assertTrue(changelog.contains("advanced the network protocol to 55"));
         assertFalse(changelog.contains("advanced the network protocol to 52"));
         assertTrue(changelog.contains("plus format-4 authoring for"));

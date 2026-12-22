@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 1,
+  "target": {
+    "blueprints": [
+      "tacz:laser_ngal"
+    ]
+  },
+  "visibility": "preview",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 4,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 1 },
+      { "items": ["minecraft:glass"], "count": 1 },
+      { "items": ["minecraft:redstone"], "count": 1 },
+      { "items": ["minecraft:copper_ingot"], "count": 1 }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:muzzle_brake_timeless50"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 8,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 2 },
+      { "items": ["minecraft:copper_ingot"], "count": 2 },
+      { "items": ["minecraft:flint"], "count": 1 }
+    ]
+  },
+  "prerequisites": [
+    "tacz:sight_t2"
+  ]
+}

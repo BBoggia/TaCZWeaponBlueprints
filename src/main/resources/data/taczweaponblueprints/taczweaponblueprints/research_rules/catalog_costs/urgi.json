@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 1,
+  "target": {
+    "blueprints": [
+      "tacz:urgi"
+    ]
+  },
+  "visibility": "preview",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 8,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 3 },
+      { "items": ["minecraft:brown_dye"], "count": 1 },
+      { "items": ["minecraft:copper_ingot"], "count": 2 }
+    ]
+  }
+}

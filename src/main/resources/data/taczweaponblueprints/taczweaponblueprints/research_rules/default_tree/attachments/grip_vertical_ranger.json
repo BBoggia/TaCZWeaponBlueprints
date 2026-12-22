@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:grip_vertical_ranger"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 12,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 3 },
+      { "items": ["minecraft:leather"], "count": 3 },
+      { "items": ["minecraft:black_dye"], "count": 1 },
+      { "items": ["minecraft:gold_nugget"], "count": 3 }
+    ]
+  },
+  "prerequisites": [
+    "tacz:scope_elcan_4x"
+  ]
+}

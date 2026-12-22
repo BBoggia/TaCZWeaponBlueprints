@@ -4,26 +4,7 @@
   "priority": 100,
   "target": {
     "blueprints": [
-      "tacz:aa12",
-      "tacz:ak47",
-      "tacz:b93r",
-      "tacz:deagle",
-      "tacz:deagle_golden",
-      "tacz:fn_fal",
-      "tacz:g36k",
-      "tacz:hk416d",
-      "tacz:hk_g3",
-      "tacz:hk_mk23",
-      "tacz:kar98",
-      "tacz:lonetrail",
-      "tacz:m16a1",
-      "tacz:m16a4",
-      "tacz:m700",
-      "tacz:qbz_95",
-      "tacz:sks_tactical",
-      "tacz:taurus500",
-      "tacz:timeless50",
-      "tacz:ump45"
+      "tacz:aa12"
     ]
   },
   "visibility": "full",
@@ -31,8 +12,9 @@
   "research_cost": {
     "points": 8,
     "ingredients": [
-      { "items": ["minecraft:paper"], "count": 4 },
-      { "items": ["minecraft:iron_ingot"], "count": 3 }
+      { "items": ["minecraft:iron_ingot"], "count": 4 },
+      { "items": ["minecraft:copper_ingot"], "count": 2 },
+      { "items": ["minecraft:redstone"], "count": 2 }
     ]
   }
 }

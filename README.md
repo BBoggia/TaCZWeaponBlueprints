@@ -49,8 +49,10 @@ an optional server setting.
   workstations without exposing hidden research targets or enabling recipe
   transfer bypasses.
 
-Weapons are the only Tech Tree category enabled by default. Server settings can
-enable the included ammo and attachment research without an additional datapack.
+Classic and Grouped let players research weapons, ammo and attachments by
+default. Enabling a category keeps its blueprints locked until learned.
+Classic uses materials such as copper and gunpowder for ammo, glass for optics
+and leather for grips. Higher-tier guns require more iron and rarer materials.
 
 Research Designer lets operators copy the installed server tree or start an empty
 tree with its weapons, then build branches, edit requirements, test simulated
@@ -145,11 +147,9 @@ To let players buy one blueprint without buying earlier ones, turn off
 The [research rules](docs/research-path-purchases.md#require-earlier-research)
 still check the selected blueprint's tier, discovery, milestones and costs.
 
-To research ammo and attachments with the bundled Tech Trees, set **Ammo Research**
-and **Attachment Research** to **Enabled** and leave **Enable Research** on.
-Save the settings to refresh connected players; no extra datapack or reload is
-needed. The default **Use Profile** choice follows the active datapack's category
-rules. These settings preserve costs, prerequisites, and learned blueprints.
+Leave **Ammo Research** and **Attachment Research** on **Use Profile** to
+follow the active datapack. Turn either category off to hide its research
+without losing learned blueprints. Crafting access has separate settings.
 
 Optional [TaCZ Magazines support](docs/tacz-magazines-integration.md) adds empty
 magazine crafting at all three Workbench tiers and TaCZ's ammo Workbench.

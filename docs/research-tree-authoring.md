@@ -136,7 +136,8 @@ replace the placeholder `example_guns` IDs, and select its profile with the
 
 ## Profile domain policy
 
-Research profile format 2 adds one explicit policy for every Tech Tree domain:
+Research profile format 2 adds a policy for every Tech Tree domain. This example
+limits research to weapons. Classic and Grouped enable all three domains.
 
 ```json
 {
@@ -162,8 +163,7 @@ prerequisites, visibility restrictions, blacklists, and the global research
 switch still apply. The settings never rewrite the datapack or erase learned
 blueprints. Saving refreshes the server publication and connected players.
 
-Dormant costs, prerequisites, placements, and fallback rules stay ready for
-either a category setting or a datapack to enable the domain. If you installed
+Disabling a category preserves its costs, prerequisites and placements. If you installed
 the 1.3.7 enablement datapack solely to show these trees, remove that override
 when using the new settings so future bundled profile updates take effect.
 
@@ -737,19 +737,17 @@ interleave lane classifications to keep forks, merges, and dependency paths
 readable. Rank remains vertical authority. Legacy or custom band labels render
 only when their optional references form a coherent bottom-to-top overlay.
 
-The built-in map contains 53 dormant authored weapon, 95 attachment, and 24
-ammo placements. Its `automatic` authority ignores every authored weapon
-coordinate and prerequisite, so all 53 live recipe-backed weapons use the same
-revision-matched generator. The disabled attachment/ammo bundles
-remain available as format-1 opt-in compatibility data.
+The bundled map has 53 compatibility placements for guns, 95 attachment
+placements and 24 ammo placements. Automatic placement generates weapon
+coordinates and prerequisites from the live catalog. Attachments and ammo
+use their authored placements and fallbacks.
 
 For a release datapack, audit each domain independently: every exact placement
 should resolve to exactly one research rule, every prerequisite should stay in
 the intended domain unless a deliberate cross-domain portal is desired, and
 every node should be reachable from a usable entry. The bundled mod's release
 artifact gate enforces those rules for all 53/95/24 packaged placements while
-publishing only Weapons by default; third-party
-packs should apply the same checks to their exported live catalog and complete
+enabling all three domains by default. Third-party packs should apply the same checks to their exported live catalog and complete
 the reload cases in the manual QA matrix.
 
 The server publishes only placements whose blueprint is already present in the
@@ -758,8 +756,7 @@ its identity. Name-only, silhouette, and hidden entries publish no domain,
 lane, rating, placement, or identifying icon. Domains and lanes with no public
 members are omitted. The built-in resources retain all 53 Weapons, 95
 Attachments, and 24 Ammo placements with identity-revealing authored rules.
-Its format-2 domain policy publishes only the 53 Weapons by default;
-Attachments and Ammo remain dormant. Branches and All Weapons still derive
+All three domains are enabled by default. Branches and All Weapons still derive
 from a separate weapon-only presentation subset.
 
 ## Prerequisite groups
@@ -969,9 +966,7 @@ that also has an exact prerequisite rule: the exact rule wins as a whole.
 
 The built-in profile has separate coarse selectors for `gun`, `attachment`, and
 `ammo`. Unknown recipe-backed add-on content retains `preview` fallback rules
-with no invented prerequisites. Guns are enabled and retain their TaCZ
-item-type fallback in the legacy Branches view; attachment and ammunition
-fallbacks remain dormant until a profile enables their matching domain. A
+with no invented prerequisites. All three kinds are eligible by default. A
 datapack can override a kind without Java code, but a rule cannot override a
 disabled profile domain:
 
@@ -1007,15 +1002,26 @@ and prerequisites while leaving the generic fallback intact.
 The built-in policies retain 2, 4, 6, 8, 10, and 12 RP authoring for generated
 capability tiers in every Tech Tree domain. Automatic scoring chooses the live
 weapon foundation; no named weapon is guaranteed to remain the root across
-catalog or scoring changes. Only Weapons are Research Bench-researchable under
-the built-in profile.
-Material costs rise with depth as well. Keep every enabled research point cost
-strictly greater than its recycling value, and preferably increase costs along
+catalog or scoring changes.
+
+Classic defines item-specific material costs in `research_rules/default_tree/`
+and `research_rules/catalog_costs/`. The latter covers newer TaCZ items that
+use automatic or fallback placement. To change a single price, use an exact
+blueprint target with priority above 100. Copy the other fields you want to
+keep from the matching rule. A higher-priority rule replaces the whole rule.
+Use the kind selectors to price other add-on items.
+
+Gun costs use the stock catalog's bench tiers. Tier 1 uses 1–2 iron ingots,
+Tier 2 uses 3–4 and Tier 3 uses 5–6 plus a rare material. Quantities are
+fixed in datapack rules. Changing automatic placement or installing another
+pack can move a gun without changing its materials.
+
+Keep every enabled research point cost strictly greater than its recycling value, and preferably increase costs along
 each dependency path so an upgrade never becomes cheaper than its prerequisite.
 
 The bundled automatic Tech Tree activates all recipe-backed Weapons and lets
 the generator choose its foundation and edges. RK-6 and 9mm remain authored
-entry candidates for the disabled Attachment and Ammunition domains. Every
+entry candidates for the Attachment and Ammunition domains. Every
 published node is reachable within its domain and prerequisite ranks never move
 downward. In an authored-only tree, type, lane, and tier still do not authorize
 dependencies; datapacks must author exact prerequisite edges. Genuine

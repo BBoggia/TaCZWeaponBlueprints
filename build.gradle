@@ -1088,7 +1088,7 @@ tasks.register('verifyTaperedAutomaticTopologyContract') {
                         'finalized_rank_for_every_connected_decision',
                         'atomic_rejection_of_incomplete_current_publications',
                         'no_fabricated_branch_coordinates_for_compatibility_plans',
-                        'attachments_and_ammo_disabled_by_default'
+                        'attachments_and_ammo_enabled_by_default'
                 ],
                 regressionSuites   : suiteEvidence,
                 manualRuntimeGate  : 'docs/research-tree-manual-qa.md'
@@ -1400,9 +1400,9 @@ tasks.register('verifyGroupedRouteRolloutContract') {
                 [invariant: 'cross_domain_alternatives_do_not_become_mandatory_cost',
                         suite: economySuite,
                         test: 'crossDomainAlternativeDoesNotBecomeAMandatoryLocalCost()'],
-                [invariant: 'attachments_and_ammo_remain_disabled_by_default',
+                [invariant: 'attachments_and_ammo_enabled_by_default',
                         suite: packagedSuite,
-                        test: 'packagedTechTreeDefinesDynamicBandsAndDormantOptInDomains()']
+                        test: 'packagedTechTreeDefinesDynamicBandsAndEnabledDomains()']
         ]
 
         def parsedSuites = [:]
@@ -1470,9 +1470,9 @@ tasks.register('verifyGroupedRouteRolloutContract') {
                 || researchProfile['domain_policies']?.get('weapons')
                         != [tree_enabled: true, research_enabled: true]
                 || researchProfile['domain_policies']?.get('attachments')
-                        != [tree_enabled: false, research_enabled: false]
+                        != [tree_enabled: true, research_enabled: true]
                 || researchProfile['domain_policies']?.get('ammo')
-                        != [tree_enabled: false, research_enabled: false]) {
+                        != [tree_enabled: true, research_enabled: true]) {
             throw new GradleException(
                     'Phase 8 packaged grouped-route or domain defaults drifted')
         }
@@ -1501,7 +1501,7 @@ tasks.register('verifyGroupedRouteRolloutContract') {
                 legacyGeneratedParentCostGuard:
                         'conservative_legacy_and_union_closure_v1',
                 authoredAuthority: 'unchanged',
-                defaultDomains  : [weapons: 'enabled', attachments: 'disabled', ammo: 'disabled'],
+                defaultDomains  : [weapons: 'enabled', attachments: 'enabled', ammo: 'enabled'],
                 networkProtocol : certifiedResearchTreeProtocol,
                 exportFormat    : certifiedResearchCatalogExportFormat,
                 upstreamAcceptance: [
@@ -1822,7 +1822,7 @@ tasks.register('verifyGroupedRouteStabilizationContract') {
                 [invariant: 'legacy_player_knowledge_migrates_without_revocation',
                         suite: playerDataSuite,
                         test: 'migratesVersionZeroAndRepairsLearnedDiscoveryInvariant()'],
-                [invariant: 'packaged_weapon_progression_and_disabled_domains_are_preserved',
+                [invariant: 'packaged_weapon_progression_and_enabled_domains_are_preserved',
                         suite: packagedSuite,
                         test: 'packagedDefaultPublishesOneConnectedWeaponProgression()'],
                 [invariant: 'representative_53_and_287_catalogs_are_deterministic',
@@ -1890,7 +1890,7 @@ tasks.register('verifyGroupedRouteStabilizationContract') {
                 || rollout['activation']
                         != 'packaged_default_with_legacy_and_opt_out'
                 || rollout['defaultDomains']
-                        != [weapons: 'enabled', attachments: 'disabled', ammo: 'disabled']
+                        != [weapons: 'enabled', attachments: 'enabled', ammo: 'enabled']
                 || selection['status'] != 'passed'
                 || selection['contract'] != certifiedGroupedRouteSelectionContract
                 || selection['groupedGuard'] != 'group_aware_route_balance_v1'
@@ -3547,9 +3547,12 @@ tasks.register('verifyReleaseArtifact') {
                 it.startsWith('data/taczweaponblueprints/taczweaponblueprints/research_rules/default_tree/')
                         && it.endsWith('.json')
             }
-            if (researchRuleFiles.size() != 22) {
-                throw new GradleException(
-                        "Expected 22 built-in default-tree research rules, found ${researchRuleFiles.size()}")
+            def catalogCostFiles = names.findAll {
+                it.startsWith('data/taczweaponblueprints/taczweaponblueprints/research_rules/catalog_costs/')
+                        && it.endsWith('.json')
+            }
+            if (catalogCostFiles.size() != 34) {
+                throw new GradleException("Expected 34 additional TaCZ research costs, found ${catalogCostFiles.size()}")
             }
             def researchGroupFiles = names.findAll {
                 it.startsWith('data/taczweaponblueprints/taczweaponblueprints/research_tree_groups/')
@@ -3809,7 +3812,7 @@ tasks.register('verifyReleaseArtifact') {
             def expectedTechDomains = ['weapons', 'attachments', 'ammo']
             // Dormant weapon compatibility placements use explicit format-2
             // ranks, but automatic tree authority ignores all of them at runtime.
-            // Dormant attachment/ammo data stays format 1 as an opt-in asset.
+            // Attachment and ammo placements still use format 1.
             def expectedTechTiers = [
                     'starter', 'basic', 'established', 'advanced', 'elite', 'apex'
             ]
@@ -3943,13 +3946,22 @@ tasks.register('verifyReleaseArtifact') {
             def profile = parsePackagedJson(classicProfile)
             def progression = profile['progression']
             def crafting = profile['crafting']
+            if (grouped['domain_policies'] != profile['domain_policies']) {
+                throw new GradleException('Classic and Grouped must enable the same research categories')
+            }
+            (researchRuleFiles + catalogCostFiles).each { path ->
+                def samples = parsePackagedJson(path)['research_cost']?.get('ingredients')
+                if (!(samples instanceof List) || samples.size() < 2 || !samples.every { it.count > 0 }) {
+                    throw new GradleException("Missing or invalid research materials in ${path}")
+                }
+            }
             if (profile['format'] != 5
                     || profile['analyzer']?.get('mode') != 'tiered'
                     || profile['tree_enabled'] != false
                     || profile['domain_policies'] != [
                             weapons: [tree_enabled: true, research_enabled: true],
-                            attachments: [tree_enabled: false, research_enabled: false],
-                            ammo: [tree_enabled: false, research_enabled: false]
+                            attachments: [tree_enabled: true, research_enabled: true],
+                            ammo: [tree_enabled: true, research_enabled: true]
                     ]
                     || progression?.get('fallback_tiers') != [
                             research: 'tier_2', crafting: 'tier_2'
@@ -3993,7 +4005,7 @@ tasks.register('verifyReleaseArtifact') {
                     || !(profile['tech_entry_point_candidates']?.get('ammo') instanceof List)
                     || profile['tech_entry_point_candidates']['ammo'].first() != 'tacz:9mm') {
                 throw new GradleException(
-                        'Packaged research profile must publish weapon research only while retaining authored domain entries')
+                        'Packaged research profile must enable weapon, attachment and ammo research')
             }
             def fallbackGunRulePath =
                     'data/taczweaponblueprints/taczweaponblueprints/research_rules/fallback_guns.json'

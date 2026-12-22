@@ -4,7 +4,9 @@
   "priority": 0,
   "target": {
     "selector": {
-      "blueprint_kinds": ["ammo"]
+      "blueprint_kinds": [
+        "ammo"
+      ]
     }
   },
   "visibility": "preview",
@@ -14,8 +16,8 @@
   "research_cost": {
     "points": 4,
     "ingredients": [
-      { "items": ["minecraft:paper"], "count": 2 },
-      { "items": ["minecraft:iron_ingot"], "count": 1 }
+      { "items": ["minecraft:copper_ingot"], "count": 1 },
+      { "items": ["minecraft:gunpowder"], "count": 1 }
     ]
   }
 }

@@ -2,7 +2,11 @@
   "format": 1,
   "profile": "taczweaponblueprints:duplicate_recovery",
   "priority": 100,
-  "target": {"blueprints": ["tacz:grip_rk6"]},
+  "target": {
+    "blueprints": [
+      "tacz:grip_rk6"
+    ]
+  },
   "visibility": "full",
   "tree_enabled": true,
   "research_enabled": true,
@@ -10,8 +14,9 @@
   "research_cost": {
     "points": 2,
     "ingredients": [
-      { "items": ["minecraft:paper"], "count": 1 },
-      { "items": ["minecraft:iron_ingot"], "count": 1 }
+      { "items": ["minecraft:iron_ingot"], "count": 1 },
+      { "items": ["minecraft:leather"], "count": 1 },
+      { "items": ["minecraft:gray_dye"], "count": 1 }
     ]
   }
 }

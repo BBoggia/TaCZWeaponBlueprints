@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "profile": "taczweaponblueprints:duplicate_recovery",
+  "priority": 99,
+  "target": {
+    "blueprints": [
+      "tacz:oem_stock_light",
+      "tacz:stock_m4ss"
+    ]
+  },
+  "visibility": "full",
+  "tree_enabled": true,
+  "research_enabled": true,
+  "requires_discovery": false,
+  "research_cost": {
+    "points": 2,
+    "ingredients": [
+      { "items": ["minecraft:iron_ingot"], "count": 1 },
+      { "items": ["minecraft:leather"], "count": 1 },
+      { "items": ["minecraft:black_dye"], "count": 1 },
+      { "items": ["minecraft:copper_ingot"], "count": 1 }
+    ]
+  },
+  "prerequisites": [
+    "tacz:grip_rk6"
+  ]
+}
